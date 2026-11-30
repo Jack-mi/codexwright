@@ -12,6 +12,7 @@ Every lifecycle addition must still pass through the existing proposal / approva
   - [x] Make the package buildable and inspectable as a wheel.
   - [x] Add a setup-only CLI: `codexwright setup`, `codexwright update`, `codexwright info`.
   - [x] Install the Skill into Codex / Claude Code / OpenCode user and project scopes.
+  - [x] Register the stdio MCP server in the current Codex host and install the Skill at `~/.codex/skills/codexwright/SKILL.md`; Claude Code / OpenCode were not detected.
   - [x] Add a Skill version check and a source/package skill sync test.
   - [x] Document the future `uvx --from codexwright codexwright setup` path without claiming a published release.
   - [x] Add a tag-triggered PyPI trusted-publishing workflow (publishing still needs PyPI setup).

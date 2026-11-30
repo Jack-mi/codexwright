@@ -58,7 +58,10 @@ wheel contains `codexwright/skill/SKILL.md`, `LICENSE` and the `codexwright`
 console script. The installed private environment starts the stdio MCP server
 with all ten tools, reports `status=ready` with SDK/runtime 0.167.0 and an
 account present, and completes an installed-wheel review -> approve -> apply
-cycle. Not yet done: PyPI publication, real-human approval
+cycle. The current Codex host now loads the Skill from
+`~/.codex/skills/codexwright/SKILL.md` and has the `codexwright` stdio MCP
+server registered with `CODEXWRIGHT_ALLOW_APPLY=1`; a new host session is
+required to pick up the new tool list. Not yet done: PyPI publication, real-human approval
 commissioning on the three hosts, and the 10 live edit cases against an
 authenticated runtime.
 
