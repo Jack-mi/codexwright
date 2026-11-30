@@ -46,6 +46,7 @@ Invalid datasets fail before model work. Cases run in isolated checkpoints under
 ```sh
 mas eval --dataset tests/eval.json --min-pass-rate 1.0
 mas compare --old artifacts/eval_old.json --new artifacts/eval_new.json
+mas analyze --report artifacts/eval_new.json
 ```
 
 - `eval` exits 0 only when the pass rate meets `--min-pass-rate` and no case
@@ -53,6 +54,8 @@ mas compare --old artifacts/eval_old.json --new artifacts/eval_new.json
 - `compare` exits 0 for a comparable non-regression, 1 for a regression or new
   failing case, and 2 when the reports come from different ArchitectureSpec
   hashes.
+- `analyze` clusters failed and errored cases by normalized error text. It is
+  deterministic; it is not a semantic judge.
 - Reports bind the spec revision/hash, dataset hash and per-case status, tokens,
   turns and duration. Keep the dataset and reports as review evidence.
 
@@ -62,6 +65,7 @@ thresholds; a CI file existing is not proof that it passed.
 
 ## Limits
 
-There is no built-in LLM-as-judge, failure clustering or prompt optimization.
-Add a custom metric through the generated workflow's extensions rather than
-claiming one. Eval runs execute the real workflow and consume model quota.
+There is no built-in LLM-as-judge or prompt optimization. An LLM judge is a
+project-local custom metric declared through the generated workflow's
+extensions, and `mas analyze` provides deterministic failure clustering. Eval
+runs execute the real workflow and consume model quota.
