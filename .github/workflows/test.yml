@@ -1,0 +1,33 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv --python ${{ matrix.python }}
+      - run: uv pip install -e . pytest
+      - run: .venv/bin/python -m pytest -q
+
+  installed-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build --wheel --out-dir dist
+      - run: uv venv --python 3.13 /tmp/wheel-venv
+      - run: uv pip install --python /tmp/wheel-venv/bin/python dist/*.whl pytest
+      - run: /tmp/wheel-venv/bin/python scripts/installed_wheel_check.py
