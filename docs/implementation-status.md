@@ -118,11 +118,12 @@ The P2 ecosystem slice is implemented:
   built-in LLM judge is intentionally not added; it stays a custom metric.
 - Opt-in telemetry (`CODEXWRIGHT_TELEMETRY=1`): local JSONL plus an optional
   endpoint, allowlisted fields only, no prompts, file contents or absolute
-  paths, and failures are swallowed.
+  paths, and failures are swallowed. The MCP hook is covered both in-process
+  and through an actual stdio server call.
 - A capability recipe catalog plus docs for extensions, telemetry, release and
   host commissioning, linked from `docs/index.md`, `llms.txt` and the README.
 
-Evidence: the full suite passes 328 tests, one skipped test and six example
+Evidence: the full suite passes 329 tests, one skipped test and six example
 subtests. Targeted suites cover skills/CLI/adapters (19), extensions/eval/
 workflow (40), telemetry (13) and the host matrix (3).
 `scripts/installed_wheel_check.py` passes with all five packaged Skills and ten

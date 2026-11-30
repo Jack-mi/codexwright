@@ -1,14 +1,21 @@
 import asyncio
 import json
+import os
 import stat
+import sys
+from pathlib import Path
 
 from urllib.error import URLError
 
 import pytest
+from mcp import ClientSession
+from mcp.client.stdio import StdioServerParameters, stdio_client
 
 from codexwright import telemetry
 from codexwright.mcp_server import server_for
 from codexwright.service import BuildService
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def make_server(monkeypatch, tmp_path, enabled=True, endpoint=None):
@@ -72,6 +79,30 @@ def test_error_tool_call_records_error(monkeypatch, tmp_path):
     result = asyncio.run(server.call_tool("codexwright_status", {"session_id": "ses_missing"}))
     assert result.is_error
     assert events(home)[0]["status"] == "error"
+
+
+def test_stdio_server_records_telemetry(tmp_path):
+    home = tmp_path / "state"
+
+    async def probe():
+        environment = {
+            **os.environ,
+            "PYTHONPATH": str(ROOT / "src"),
+            "CODEXWRIGHT_HOME": str(home),
+            "CODEXWRIGHT_TELEMETRY": "1",
+            "CODEXWRIGHT_ALLOW_APPLY": "0",
+        }
+        parameters = StdioServerParameters(command=sys.executable, args=["-m", "codexwright.mcp_server"], env=environment)
+        async with stdio_client(parameters) as (read, write):
+            async with ClientSession(read, write) as client:
+                await client.initialize()
+                result = await client.call_tool("codexwright_status", {"session_id": "ses_missing"})
+                assert result.is_error
+
+    asyncio.run(probe())
+    written = events(home)
+    assert written[0]["tool"] == "codexwright_status"
+    assert written[0]["status"] == "error"
 
 
 def test_endpoint_posts_event_once_with_timeout(monkeypatch, tmp_path):
