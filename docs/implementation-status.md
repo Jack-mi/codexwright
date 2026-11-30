@@ -52,7 +52,7 @@ to every adapter copy; a local review dashboard with page-by-page diff review,
 native OS confirmation and one-use approval binding; pytest exit 4/5 diagnosis;
 and a 10-case edit regression matrix plus an opt-in live harness.
 
-Evidence: source suite passes 246 tests, one skipped test and six example
+Evidence: source suite passes 249 tests, one skipped test and six example
 subtests; `scripts/edit_regression.py --mode static` passes 10/10; the built
 wheel contains `codexwright/skill/SKILL.md`, `LICENSE` and the `codexwright`
 console script. The installed private environment starts the stdio MCP server

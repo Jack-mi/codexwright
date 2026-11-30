@@ -232,3 +232,48 @@ def test_non_tty_startup_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(review_server.sys, "stdout", SimpleNamespace(isatty=lambda: False))
     with pytest.raises(RuntimeError, match="interactive terminal"):
         build_server(service, allow_non_tty=False)
+
+
+def test_confirm_native_macos_requires_the_approve_button(monkeypatch):
+    calls = []
+
+    def run(argv, **_kwargs):
+        calls.append(argv)
+        return SimpleNamespace(returncode=0, stdout="button returned:Approve\n")
+
+    monkeypatch.setattr(review_server.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(review_server.subprocess, "run", run)
+    assert review_server.confirm_native({"id": "prop_demo", "spec_revision": 1}, ["a.py"], "a" * 64) is True
+    assert calls and calls[0][0] == "osascript"
+
+    monkeypatch.setattr(review_server.subprocess, "run", lambda *_a, **_k: SimpleNamespace(returncode=1, stdout=""))
+    assert review_server.confirm_native({"id": "prop_demo", "spec_revision": 1}, ["a.py"], "a" * 64) is False
+
+
+def test_confirm_native_linux_falls_back_to_kdialog(monkeypatch):
+    calls = []
+
+    def run(argv, **_kwargs):
+        calls.append(argv[0])
+        if argv[0] == "zenity":
+            raise FileNotFoundError
+        return SimpleNamespace(returncode=0, stdout="")
+
+    monkeypatch.setattr(review_server.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(review_server.subprocess, "run", run)
+    assert review_server.confirm_native({"id": "prop_demo", "spec_revision": 1}, ["a.py"], "a" * 64) is True
+    assert calls == ["zenity", "kdialog"]
+
+
+def test_confirm_native_fails_closed_without_a_supported_dialog(monkeypatch):
+    monkeypatch.setattr(review_server.platform, "system", lambda: "Windows")
+    with pytest.raises(review_server.ReviewError, match="No native confirmation"):
+        review_server.confirm_native({"id": "prop_demo", "spec_revision": 1}, ["a.py"], "a" * 64)
+
+    def missing(*_args, **_kwargs):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(review_server.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(review_server.subprocess, "run", missing)
+    with pytest.raises(review_server.ReviewError, match="zenity or kdialog"):
+        review_server.confirm_native({"id": "prop_demo", "spec_revision": 1}, ["a.py"], "a" * 64)
