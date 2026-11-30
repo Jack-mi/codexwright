@@ -16,7 +16,56 @@ def scaffold(root, spec):
         "run_workflow.py": (template_root / "run_workflow.py").read_text(),
         "execution.py": (template_root / "execution.py").read_text(),
         "pyproject.toml": '[build-system]\nrequires = ["setuptools>=75"]\nbuild-backend = "setuptools.build_meta"\n\n[project]\nname = "generated-codex-workflow"\nversion = "0.1.0"\nrequires-python = ">=3.10"\ndependencies = ["openai-codex==0.167.0", "jsonschema>=4.26,<5", "mcp==2.3.0", "tomli>=2,<3; python_version < \'3.11\'"]\n\n[tool.setuptools]\npackages = ["codex_workflow"]\n\n[tool.setuptools.package-dir]\ncodex_workflow = "."\n\n[tool.setuptools.package-data]\ncodex_workflow = ["architecture.json", "*.json", "skills/**/*.md", "skills/**/*.py", "tools/*.py"]\n\n[project.scripts]\nmas = "codex_workflow.run_workflow:main"\n',
-        "README.md": '# Generated Codex SDK Workflow\n\nInstall this project in an isolated Python environment. Run `python run_workflow.py run --input request.json`, inspect with `status`, and validate with `verify`. `recover` reconciles a retained interrupted run before any safe read-only retry; unknown writes are never replayed automatically. `python run_workflow.py serve` exposes task-level MCP tools. MCP write execution and recovery require a host-injected trusted human approval handler; standalone stdio blocks writes without it, and read-only runs need no write approval. ArchitectureSpec selects the default host DAG, bounded iterative refinement, or read-only native subagents. Native descendant token usage is explicitly unmeasured by public SDK 0.167 and must not be treated as a whole-tree budget. Credentials are managed by Codex, never by this project.\n',
+        "README.md": '# Generated Codex SDK Workflow\n\nInstall this project in an isolated Python environment. Run `python run_workflow.py run --input request.json`, inspect with `status`, and validate with `verify`. `recover` reconciles a retained interrupted run before any safe read-only retry; unknown writes are never replayed automatically. `python run_workflow.py serve` exposes task-level MCP tools. MCP write execution and recovery require a host-injected trusted human approval handler; standalone stdio blocks writes without it, and read-only runs need no write approval. ArchitectureSpec selects the default host DAG, bounded iterative refinement, or read-only native subagents. Native descendant token usage is explicitly unmeasured by public SDK 0.167 and must not be treated as a whole-tree budget. Credentials are managed by Codex, never by this project.\n\nDeploy with Docker: `docker build -t <name> . && docker run --rm -v "$PWD/state:/state" <name> --help`. The image sets `WORKFLOW_STATE_DIR=/state` and runs `healthcheck.py` as its health check. `.github/workflows/ci.yml` installs the package, runs `pytest` when `tests/` exists, runs `mas eval --dataset tests/eval.json --min-pass-rate 1.0` when `tests/eval.json` exists, and then runs `python healthcheck.py`. `healthcheck.py` confirms `architecture.json` targets the Codex SDK and that the generated package imports.\n',
+        "Dockerfile": 'FROM python:3.13-slim\n\nWORKDIR /app\nCOPY . .\nRUN pip install --no-cache-dir .\n\nENV WORKFLOW_STATE_DIR=/state\nVOLUME ["/state"]\nHEALTHCHECK CMD python healthcheck.py\n\nENTRYPOINT ["mas"]\nCMD ["--help"]\n',
+        ".dockerignore": '.git\n.venv\n__pycache__\n*.pyc\n.pytest_cache\n.workflow-runs\nartifacts\n.env*\n',
+        "healthcheck.py": '''"""Verify the deployed workflow package loads and targets the Codex SDK."""
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+
+def main():
+    try:
+        spec = json.loads((ROOT / "architecture.json").read_text(encoding="utf-8"))
+        assert spec["runtime"]["target"] == "codex_sdk", "runtime target is not codex_sdk"
+        sys.path.insert(0, str(ROOT))
+        try:
+            import run_workflow  # noqa: F401
+        finally:
+            sys.path.pop(0)
+    except Exception as exc:
+        print(f"healthcheck failed: {exc}")
+        return 1
+    print("ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+''',
+        ".github/workflows/ci.yml": '''name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install . pytest
+      - if: hashFiles('tests/**') != ''
+        run: python -m pytest -q
+      - if: hashFiles('tests/eval.json') != ''
+        run: mas eval --dataset tests/eval.json --min-pass-rate 1.0
+      - run: python healthcheck.py
+''',
     }
     if any(interface.type == "mcp" for interface in spec.interfaces):
         files["mcp_server.py"] = (template_root / "mcp_server.py").read_text()
