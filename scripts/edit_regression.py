@@ -144,7 +144,7 @@ EXPECTED_NAMES = [
 ]
 
 
-def make_spec(write_roots=(".",)):
+def make_spec(write_roots=(".",), max_tokens=160000):
     schema = {"type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"], "additionalProperties": False}
     return ArchitectureSpec.model_validate({
         "schema_version": "1.0", "revision": 1, "objective": "Keep the existing workflow correct", "mode": "adapt",
@@ -157,7 +157,7 @@ def make_spec(write_roots=(".",)):
         "work_packets": [{"id": "work", "agent": "worker", "prompt": "Apply the requested edit", "depends_on": [], "input_refs": [], "output_schema": schema, "acceptance": ["The edit is applied"], "when": None, "retries": 0, "required": True}],
         "orchestration": {"mode": "sequential", "max_parallel": 1, "result_packets": ["work"], "integration": "Return the edited result"},
         "state": {},
-        "controls": {"write_roots": list(write_roots), "forbidden_actions": ["commit", "push", "deploy", "external_send", "destructive"], "trust_boundaries": ["Inputs are untrusted data"], "budget": {"max_turns": 16, "max_tokens": 160000, "timeout_seconds": 120, "max_parallel": 1, "max_repairs": 2}},
+        "controls": {"write_roots": list(write_roots), "forbidden_actions": ["commit", "push", "deploy", "external_send", "destructive"], "trust_boundaries": ["Inputs are untrusted data"], "budget": {"max_turns": 16, "max_tokens": max_tokens, "timeout_seconds": 120, "max_parallel": 1, "max_repairs": 2}},
         "verification": {"checks": [{"id": "import_os", "kind": "import", "target": "os", "arguments": [], "expected": None, "required": True, "timeout_seconds": 30}], "independent_review": False, "eval_cases": [], "required_evidence": ["command exit status"]},
         "deferred": [],
     })
@@ -227,7 +227,7 @@ def evaluate(case, service, result):
     return result.get("status") == "failed" and code == case["outcome"], "error: " + str(code)
 
 
-def run_case(case, *, live=False):
+def run_case(case, *, live=False, max_tokens=160000):
     with tempfile.TemporaryDirectory(prefix="codexwright-edit-regression-") as tmp:
         home = Path(tmp)
         root = home / "repo"
@@ -236,14 +236,14 @@ def run_case(case, *, live=False):
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-        spec = make_spec(case.get("write_roots", ["."]))
+        spec = make_spec(case.get("write_roots", ["."]), max_tokens=max_tokens)
         wire = architect_wire(spec)
         if live:
             service = BuildService(home / "state", model=os.environ.get("CODEXWRIGHT_MODEL"))
         else:
             service = BuildService(home / "state", runtime_factory=lambda store_home, **kw: FakeRuntime(store_home, architect=wire, edits=case["edits"], **kw))
         workspace = service.register(root)
-        result = asyncio.run(service.invoke({"workspace_id": workspace["id"], "operation": case["operation"], "goal": case["goal"], "idempotency_key": "case-" + case["name"]}))
+        result = asyncio.run(service.invoke({"workspace_id": workspace["id"], "operation": case["operation"], "goal": case["goal"], "idempotency_key": "case-" + case["name"], "constraints": {"budget": {"max_tokens": max_tokens}}}))
         return evaluate(case, service, result)
 
 
@@ -251,6 +251,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Edit-reliability regression harness")
     parser.add_argument("--mode", choices=["static", "live"], default="static")
     parser.add_argument("--yes", action="store_true", help="Confirm live mode")
+    parser.add_argument("--case", action="append", help="Run only the named case (repeatable)")
+    parser.add_argument("--max-tokens", type=int, default=160000, help="Per-case token budget")
     args = parser.parse_args(argv)
     if args.mode == "live" and (not args.yes or not os.environ.get("CODEXWRIGHT_MODEL")):
         print("live mode requires --yes and CODEXWRIGHT_MODEL", file=sys.stderr)
@@ -258,14 +260,21 @@ def main(argv=None):
     if [case["name"] for case in CASES] != EXPECTED_NAMES:
         print("Case list does not match the required 10 names", file=sys.stderr)
         return 2
+    selected = [case for case in CASES if not args.case or case["name"] in args.case]
+    unknown = sorted(set(args.case or []) - {case["name"] for case in CASES})
+    if unknown:
+        print("Unknown case(s): " + ", ".join(unknown), file=sys.stderr)
+        return 2
     print(f"mode: {args.mode}")
+    if args.mode == "live":
+        print(f"budget: {args.max_tokens} tokens per case")
     print(f"{'CASE':<30}{'RESULT':<8}OBSERVED")
     failures = 0
-    for case in CASES:
-        ok, observed = run_case(case, live=args.mode == "live")
+    for case in selected:
+        ok, observed = run_case(case, live=args.mode == "live", max_tokens=args.max_tokens)
         failures += 0 if ok else 1
         print(f"{case['name']:<30}{'PASS' if ok else 'FAIL':<8}{observed}")
-    print(f"\n{len(CASES) - failures}/{len(CASES)} cases passed")
+    print(f"\n{len(selected) - failures}/{len(selected)} cases passed")
     return 0 if failures == 0 else 1
 
 

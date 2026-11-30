@@ -30,7 +30,8 @@ Every lifecycle addition must still pass through the existing proposal / approva
   - [x] Add a 10-case edit regression matrix covering add, delete, rename, dependency, docs, no-tests, failing-test, out-of-scope, empty proposal and unknown-runtime routing.
   - [x] Add a live, opt-in harness for the same 10 cases against a real repository.
   - [ ] Run 10 live edit cases before adding new builder features.
-    Command: `CODEXWRIGHT_MODEL=<model> ~/.local/share/codexwright/venv/bin/python scripts/edit_regression.py --mode live --yes`
+    Command: `CODEXWRIGHT_MODEL=<model> ~/.local/share/codexwright/venv/bin/python scripts/edit_regression.py --mode live --yes --max-tokens 120000`
+    Smoke one case first with `--case empty-proposal`.
 
 ## P1 - Close lifecycle gaps
 
