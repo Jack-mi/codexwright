@@ -26,3 +26,11 @@ codexwright targets the Codex SDK only. `invoke` prepares an exact proposal; a h
 ## Operations
 
 - [Evaluation and operations](docs/evaluation-and-operations.md): Eval datasets, thresholds, compare, trace export and cost reporting.
+- [Extensions](docs/extensions.md): Bounded eval metrics, deploy declarations and generated-project version negotiation.
+- [Telemetry](docs/telemetry.md): Opt-in local usage signals, off by default.
+
+## Design and release
+
+- [Capability recipes](docs/capability-recipes.md): Agent vs Skill vs tool vs ordinary code.
+- [Release checklist](docs/release.md): PyPI trusted publishing and post-release checks.
+- [Host commissioning](docs/commissioning.md): Manual Codex / Claude Code / OpenCode matrix.

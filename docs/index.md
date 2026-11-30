@@ -83,6 +83,18 @@ multi-agent platform, or an autonomous publisher.
 
 - [Evaluation and operations](evaluation-and-operations.md): eval datasets,
   thresholds, compare, OTLP trace export and cost reporting.
+- [Extensions](extensions.md): bounded eval metrics, deploy declarations and
+  generated-project version negotiation.
+- [Telemetry](telemetry.md): opt-in local usage signals, off by default.
+
+## Design and release
+
+- [Capability recipes](capability-recipes.md): choose an Agent, Skill, tool or
+  ordinary code without defaulting to multi-agent templates.
+- [Release checklist](release.md): PyPI trusted publishing and post-release
+  checks.
+- [Host commissioning](commissioning.md): the manual Codex / Claude Code /
+  OpenCode approval and login matrix.
 
 Each guide has an executable golden case under `examples/migrations/`.
 

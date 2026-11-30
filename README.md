@@ -376,6 +376,8 @@ Add a dataset at `tests/eval.json`; `eval` runs each case, checks deterministic 
 
 See [Evaluation and operations](docs/evaluation-and-operations.md) for the dataset schema, thresholds, trace export and limits.
 
+Custom eval metrics and generated-project version metadata are documented in [Extensions](docs/extensions.md). Usage telemetry is opt-in and off by default; see [Telemetry](docs/telemetry.md).
+
 ## Current Acceptance
 
 For the 2026-11-15 harness follow-up, source and independent installed-wheel

@@ -1,0 +1,56 @@
+# Release Checklist
+
+The repository is PyPI-ready but publication is a human release action. No API
+token is stored in the repository.
+
+## One-time PyPI setup
+
+1. Create the `codexwright` project on PyPI if it does not exist.
+2. Add a trusted publisher for this repository:
+   - owner/repository: `Jack-mi/codexwright`
+   - workflow: `release.yml`
+   - environment: `pypi`
+3. Keep the GitHub environment `pypi` protected if the account uses required
+   reviewers.
+
+## Before tagging
+
+```sh
+python -m pytest -q
+uv build --wheel --out-dir dist
+uv venv --python 3.13 /tmp/release-venv
+uv pip install --python /tmp/release-venv/bin/python dist/*.whl
+/tmp/release-venv/bin/python scripts/installed_wheel_check.py
+```
+
+Confirm `pyproject.toml` and `plugin.json` carry the same version, the wheel
+contains `codexwright/skill/*/SKILL.md` (all five Skills) and `LICENSE`, and the
+changelog/README does not claim unverified behavior.
+
+## Publish
+
+```sh
+git tag v0.5.0
+git push origin v0.5.0
+```
+
+The tag triggers `.github/workflows/release.yml`, which builds the wheel and
+publishes it through PyPI trusted publishing. Do not push a tag from an
+unreviewed working tree.
+
+## After publishing
+
+```sh
+uvx --from codexwright codexwright setup
+uvx --from codexwright codexwright info
+```
+
+Verify the installed Skill and MCP server in a fresh host session. If the
+release is wrong, yank it on PyPI and publish a fixed patch version; do not
+reuse the tag.
+
+## Limits
+
+- A successful workflow run is not a PyPI publication.
+- The release workflow has no API token fallback and no retry loop.
+- Marketplace publication is separate and is not performed by this workflow.

@@ -91,8 +91,43 @@ passes the installed-wheel MCP/CLI check; a project generated from that wheel
 runs `healthcheck.py`, `--help`, `trace`, `cost` and `compare`, and its generated
 CI YAML parses. Not yet done: a real
 Docker build, the first GitHub Actions Linux/installed-wheel run, real host UI
-commissioning, LLM-as-judge/failure clustering, and live eval/trace runs against
-an authenticated model.
+commissioning, a built-in LLM judge (failure clustering is now `mas analyze`;
+a judge is a custom metric), and live eval/trace runs against an authenticated
+model.
+
+## P2 Iteration-Space Follow-up: 2026-11-30
+
+The P2 ecosystem slice is implemented:
+
+- Five Skills: the entry `codexwright` plus `codexwright-build`,
+  `codexwright-eval`, `codexwright-deploy` and `codexwright-observe`. Each
+  records `version` and `metadata.requires` (bins, codexwright version range,
+  MCP tools). `codexwright setup|update` installs all five, `codexwright info`
+  reports each one, and the source, wheel and both adapter copies stay
+  byte-identical.
+- `workflow.extensions.json` with a strict schema: `target_runtime=codex_sdk`,
+  declaration-only deploy targets, and project-local `module:function` eval
+  metrics. Unknown keys, symlinks, duplicate names and escaping paths are
+  rejected, and nothing bypasses `codexwright_apply`.
+- Generated projects write `workflow.build.json` with the builder version and
+  spec schema; `mas info` reports it, and `run()` refuses an unknown target
+  runtime.
+- `mas analyze` clusters failed and errored eval cases deterministically. A
+  built-in LLM judge is intentionally not added; it stays a custom metric.
+- Opt-in telemetry (`CODEXWRIGHT_TELEMETRY=1`): local JSONL plus an optional
+  endpoint, allowlisted fields only, no prompts, file contents or absolute
+  paths, and failures are swallowed.
+- A capability recipe catalog plus docs for extensions, telemetry, release and
+  host commissioning, linked from `docs/index.md`, `llms.txt` and the README.
+
+Evidence: the full suite passes 323 tests, one skipped test and six example
+subtests. Targeted suites cover skills/CLI/adapters (16), extensions/eval/
+workflow (40), telemetry (13) and the host matrix (3).
+`scripts/installed_wheel_check.py` passes with all five packaged Skills and ten
+tools; `scripts/host_matrix.py` passes for Codex, Claude Code and OpenCode;
+`scripts/edit_regression.py --mode static` passes 10/10; every workflow YAML
+parses. Not yet done: PyPI publication, real host approval/login commissioning,
+the 10 live edit cases, a real Docker build, and the first GitHub Actions run.
 
 ## 0.3.0 MCP-Only Migration
 
