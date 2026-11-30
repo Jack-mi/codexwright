@@ -36,29 +36,31 @@ Every lifecycle addition must still pass through the existing proposal / approva
 ## P1 - Close lifecycle gaps
 
 - [ ] **Evaluation loop**
-  - [ ] Minimal `mas_eval`: dataset JSON, deterministic assertions, custom metric, threshold, compare.
-  - [ ] Bind eval results to the ArchitectureSpec revision.
-  - [ ] Add eval to generated CI so a failed case blocks.
+  - [x] Minimal `mas_eval`: dataset JSON, deterministic assertions, custom metric, threshold, compare.
+  - [x] Bind eval results to the ArchitectureSpec revision.
+  - [x] Add eval to generated CI so a failed case blocks.
   - [ ] Later: LLM-as-judge and failure clustering.
 
-- [ ] **Observability and cost**
-  - [ ] Opt-in OTEL span/metric export from run events and usage.
-  - [ ] Cost estimate view with tokens, turns and elapsed time.
-  - [ ] Document that counters are not a bill.
+- [x] **Observability and cost**
+  - [x] Opt-in OTEL span/metric export from run events and usage.
+  - [x] Cost estimate view with tokens, turns and elapsed time.
+  - [x] Document that counters are not a bill.
 
 - [ ] **Deployable scaffold and CI**
-  - [ ] Generate Dockerfile, CI workflow and health check for standalone workflows.
-  - [ ] Keep HTTP/worker/plugin delivery optional.
+  - [x] Generate Dockerfile, CI workflow and health check for standalone workflows.
+  - [x] Keep HTTP/worker/plugin delivery optional.
   - [ ] Verify `docker build` and CI re-run of verify/eval.
 
-- [ ] **Docs and migration**
-  - [ ] Static docs site with `llms.txt`.
-  - [ ] Migration guides for CrewAI, LangGraph and Claude Agent SDK.
-  - [ ] One executable golden case per guide.
+- [x] **Docs and migration**
+  - [x] Static docs site with `llms.txt`.
+  - [x] Migration guides for CrewAI, LangGraph and Claude Agent SDK.
+  - [x] One executable golden case per guide.
 
 - [ ] **Platform and host matrix**
-  - [ ] Linux CI and installed-wheel suite.
-  - [ ] Same-fixture preflight/register/apply matrix for Codex, Claude Code and OpenCode.
+  - [x] Linux CI workflow and installed-wheel check script.
+  - [x] Same-fixture preflight/register/apply matrix for Codex, Claude Code and OpenCode.
+  - [ ] First Linux CI run and installed-wheel job pass on GitHub Actions.
+  - [ ] Real host UI approval/login commissioning remains manual.
 
 ## P2 - Grow the ecosystem
 

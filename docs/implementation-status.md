@@ -65,6 +65,32 @@ required to pick up the new tool list. Not yet done: PyPI publication, real-huma
 commissioning on the three hosts, and the 10 live edit cases against an
 authenticated runtime.
 
+## P1 Iteration-Space Follow-up: 2026-11-30
+
+The first P1 slice is implemented:
+
+- Generated workflows now support `mas eval`, `mas compare`, `mas trace` and
+  `mas cost`. Eval reports bind the dataset hash and the ArchitectureSpec
+  revision/hash; the generated CI runs eval when `tests/eval.json` exists.
+  Trace export is an opt-in OTLP/JSON document or HTTP POST; cost output is
+  explicitly not a bill.
+- The scaffold emits `Dockerfile`, `.dockerignore`, `healthcheck.py` and a
+  generated GitHub Actions CI workflow. HTTP/worker/plugin delivery remains
+  optional.
+- The repository has a GitHub Pages docs site, `llms.txt`, three migration
+  guides (CrewAI, LangGraph, Claude Agent SDK), and one executable golden case
+  per guide.
+- A host matrix script checks the three adapter configs and the stdio MCP
+  protocol; a Linux/macOS CI workflow and an installed-wheel check script were
+  added.
+
+Evidence: source suite passes 275 tests, one skipped test and six example
+subtests; the migration golden cases, host matrix, generated eval/compare/trace/
+cost, deploy scaffold and YAML validation pass locally. Not yet done: a real
+Docker build, the first GitHub Actions Linux/installed-wheel run, real host UI
+commissioning, LLM-as-judge/failure clustering, and live eval/trace runs against
+an authenticated model.
+
 ## 0.3.0 MCP-Only Migration
 
 The builder command module and console scripts are removed. The standalone MCP module and all host launchers use the private Python interpreter directly. Registration, selected attachment import, secure URL login and retained-run recovery have MCP tools. Application reviews every diff page through human form elicitation and stops without a supporting client; there is no CLI or Hook approval bypass. Builder state and generated workflow interfaces are retained. Commercialization is a document-only proposal, not shipped payment or remote-hosting code. Current migration acceptance is recorded separately in `mcp-only-acceptance.md`; the following 0.2.0 trials are historical.

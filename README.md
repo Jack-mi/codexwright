@@ -361,6 +361,19 @@ The generated MCP exposes `mas_run`, `mas_recover`, `mas_status`, `mas_read`, an
 
 CI means **continuous integration**: an automated environment that reruns commands/tests when code changes. It can call your generated workflow's CLI or a codexwright MCP client; it is not another Agent or a mandatory service form. Unattended CI cannot fabricate the human approval required to apply a builder proposal.
 
+### Evaluate, Trace, And Deploy
+
+Generated workflows include a bounded evaluation and operations loop:
+
+```sh
+.venv/bin/mas eval --dataset tests/eval.json --min-pass-rate 1.0
+.venv/bin/mas compare --old results/old.json --new results/new.json
+.venv/bin/mas trace --run-id latest --output trace.json
+.venv/bin/mas cost --run-id latest --input-price-per-m 1 --output-price-per-m 2
+```
+
+Add a dataset at `tests/eval.json`; `eval` runs each case, checks deterministic assertions, writes a report bound to the dataset hash and ArchitectureSpec revision/hash, and exits non-zero below the threshold. `compare` rejects reports from different spec hashes. `trace` emits an opt-in OTLP/JSON document or posts it to a collector; `cost` reports tokens, turns and elapsed time and is explicitly not a bill. The scaffold also writes `Dockerfile`, `.dockerignore`, `healthcheck.py` and `.github/workflows/ci.yml`; Docker and CI are delivery helpers, not a hosted deployment product.
+
 ## Current Acceptance
 
 For the 2026-11-15 harness follow-up, source and independent installed-wheel
