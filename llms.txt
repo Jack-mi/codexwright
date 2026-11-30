@@ -22,3 +22,7 @@ codexwright targets the Codex SDK only. `invoke` prepares an exact proposal; a h
 - [Codexwright Skill](skills/codexwright/SKILL.md): Host guidance for preflight, invoke, review, and apply.
 - [MCP tool surface](README.md#call-it-through-mcp): The ten `codexwright_*` tools and the human approval boundary.
 - [Docs home](docs/index.md): Rendered documentation entry point.
+
+## Operations
+
+- [Evaluation and operations](docs/evaluation-and-operations.md): Eval datasets, thresholds, compare, trace export and cost reporting.

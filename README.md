@@ -374,6 +374,8 @@ Generated workflows include a bounded evaluation and operations loop:
 
 Add a dataset at `tests/eval.json`; `eval` runs each case, checks deterministic assertions, writes a report bound to the dataset hash and ArchitectureSpec revision/hash, and exits non-zero below the threshold. `compare` rejects reports from different spec hashes. `trace` emits an opt-in OTLP/JSON document or posts it to a collector; `cost` reports tokens, turns and elapsed time and is explicitly not a bill. The scaffold also writes `Dockerfile`, `.dockerignore`, `healthcheck.py` and `.github/workflows/ci.yml`; Docker and CI are delivery helpers, not a hosted deployment product.
 
+See [Evaluation and operations](docs/evaluation-and-operations.md) for the dataset schema, thresholds, trace export and limits.
+
 ## Current Acceptance
 
 For the 2026-11-15 harness follow-up, source and independent installed-wheel

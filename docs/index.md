@@ -79,6 +79,11 @@ multi-agent platform, or an autonomous publisher.
 - [Claude Agent SDK](migrations/claude-agent-sdk.md): preserve the
   message/result contract.
 
+## Evaluate and operate
+
+- [Evaluation and operations](evaluation-and-operations.md): eval datasets,
+  thresholds, compare, OTLP trace export and cost reporting.
+
 Each guide has an executable golden case under `examples/migrations/`.
 
 ## Interfaces
