@@ -24,8 +24,9 @@ uv pip install --python /tmp/release-venv/bin/python dist/*.whl
 ```
 
 Confirm `pyproject.toml` and `plugin.json` carry the same version, the wheel
-contains `codexwright/skill/*/SKILL.md` (all five Skills) and `LICENSE`, and the
-changelog/README does not claim unverified behavior.
+contains `codexwright/skill/*/SKILL.md` (all five Skills), their `references/`
+files and `LICENSE`, and the changelog/README does not claim unverified
+behavior.
 
 ## Publish
 
