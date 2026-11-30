@@ -55,7 +55,10 @@ and a 10-case edit regression matrix plus an opt-in live harness.
 Evidence: source suite passes 246 tests, one skipped test and six example
 subtests; `scripts/edit_regression.py --mode static` passes 10/10; the built
 wheel contains `codexwright/skill/SKILL.md`, `LICENSE` and the `codexwright`
-console script. Not yet done: PyPI publication, real-human approval
+console script. The installed private environment starts the stdio MCP server
+with all ten tools, reports `status=ready` with SDK/runtime 0.167.0 and an
+account present, and completes an installed-wheel review -> approve -> apply
+cycle. Not yet done: PyPI publication, real-human approval
 commissioning on the three hosts, and the 10 live edit cases against an
 authenticated runtime.
 
