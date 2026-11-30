@@ -51,8 +51,9 @@ Code and OpenCode user/project scopes; a packaged Skill copy kept byte-identical
 to every adapter copy; a local review dashboard with page-by-page diff review,
 native OS confirmation and one-use approval binding; pytest exit 4/5 diagnosis;
 and a 10-case edit regression matrix plus an opt-in live harness; both modes
-write a JSON report with `--output`, and a case exception is recorded as a
-failure instead of aborting the whole run.
+write a JSON report with `--output`, a case exception is recorded as a failure
+instead of aborting the whole run, and an explicit quota-exhaustion result
+stops the remaining cases.
 
 Evidence: source suite passes 250 tests, one skipped test and six example
 subtests; `scripts/edit_regression.py --mode static` passes 10/10; the built
@@ -123,7 +124,7 @@ The P2 ecosystem slice is implemented:
 - A capability recipe catalog plus docs for extensions, telemetry, release and
   host commissioning, linked from `docs/index.md`, `llms.txt` and the README.
 
-Evidence: the full suite passes 329 tests, one skipped test and six example
+Evidence: the full suite passes 330 tests, one skipped test and six example
 subtests. Targeted suites cover skills/CLI/adapters (19), extensions/eval/
 workflow (40), telemetry (14) and the host matrix (3).
 `scripts/installed_wheel_check.py` passes with all five packaged Skills and ten

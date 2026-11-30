@@ -36,3 +36,25 @@ def test_case_exception_is_recorded_as_failure(tmp_path, monkeypatch):
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["summary"] == {"total": 1, "passed": 0, "failed": 1}
     assert "RuntimeError: runtime unavailable" in report["cases"][0]["observed"]
+
+
+def test_quota_error_stops_remaining_cases(tmp_path, monkeypatch):
+    module = load_harness()
+    calls = []
+
+    def fail(case, **kwargs):
+        calls.append(case["name"])
+        raise RuntimeError("insufficient_quota")
+
+    monkeypatch.setattr(module, "run_case", fail)
+    output = tmp_path / "report.json"
+    code = module.main([
+        "--mode", "static",
+        "--case", "empty-proposal",
+        "--case", "docs-only-change",
+        "--output", str(output),
+    ])
+    assert code == 1
+    assert calls == ["docs-only-change"]
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["summary"] == {"total": 1, "passed": 0, "failed": 1, "stopped": "quota_exhausted"}

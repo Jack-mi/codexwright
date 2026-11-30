@@ -227,6 +227,11 @@ def evaluate(case, service, result):
     return result.get("status") == "failed" and code == case["outcome"], "error: " + str(code)
 
 
+def quota_exhausted(error):
+    text = str(error).lower()
+    return any(token in text for token in ("insufficient_quota", "quota_exceeded", "quota exhausted", "quota_exhausted"))
+
+
 def run_case(case, *, live=False, max_tokens=160000):
     with tempfile.TemporaryDirectory(prefix="codexwright-edit-regression-") as tmp:
         home = Path(tmp)
@@ -272,21 +277,33 @@ def main(argv=None):
     print(f"{'CASE':<30}{'RESULT':<8}OBSERVED")
     failures = 0
     records = []
+    stopped = None
     for case in selected:
         try:
             ok, observed = run_case(case, live=args.mode == "live", max_tokens=args.max_tokens)
         except Exception as exc:
             ok, observed = False, f"error: {type(exc).__name__}: {str(exc)[:500]}"
+        if quota_exhausted(observed):
+            stopped = "quota_exhausted"
         failures += 0 if ok else 1
         print(f"{case['name']:<30}{'PASS' if ok else 'FAIL':<8}{observed}")
         records.append({"name": case["name"], "result": "pass" if ok else "fail", "observed": observed})
-    print(f"\n{len(selected) - failures}/{len(selected)} cases passed")
+        if stopped:
+            print("quota exhausted; remaining cases were not run", file=sys.stderr)
+            break
+    passed = len([item for item in records if item["result"] == "pass"])
+    print(f"\n{passed}/{len(records)} cases passed")
     if args.output:
         report = {
             "schema_version": "1.0",
             "mode": args.mode,
             "cases": records,
-            "summary": {"total": len(selected), "passed": len(selected) - failures, "failed": failures},
+            "summary": {
+                "total": len(records),
+                "passed": passed,
+                "failed": failures,
+                **({"stopped": stopped} if stopped else {}),
+            },
         }
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
