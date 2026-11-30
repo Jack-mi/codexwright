@@ -61,6 +61,14 @@ def test_second_run_is_unchanged(tmp_path, monkeypatch, capsys):
     assert "unchanged" in capsys.readouterr().out
 
 
+def test_setup_prints_apply_enabled_mcp_config(tmp_path, monkeypatch, capsys):
+    _home(tmp_path, monkeypatch, "codex")
+    assert cli.main(["setup"]) == 0
+    out = capsys.readouterr().out
+    assert "codexwright.mcp_server" in out
+    assert "CODEXWRIGHT_ALLOW_APPLY" in out
+
+
 def test_no_overwrite_without_force(tmp_path, monkeypatch, capsys):
     home = _home(tmp_path, monkeypatch, "codex")
     target = home / HOST_DIRS["codex"] / SKILL_REL

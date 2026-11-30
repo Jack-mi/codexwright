@@ -147,7 +147,8 @@ def _print_results(command: str, scope: str, results, dry_run: bool) -> None:
 def _print_next_steps() -> None:
     interpreter = os.path.abspath(sys.executable)
     config = {"mcpServers": {"codexwright": {"command": interpreter,
-                                             "args": ["-m", "codexwright.mcp_server"]}}}
+                                             "args": ["-m", "codexwright.mcp_server"],
+                                             "env": {"CODEXWRIGHT_ALLOW_APPLY": "1"}}}}
     print("\nNext steps:")
     print("  1. Point your MCP client at the private codexwright interpreter:")
     print("     " + json.dumps(config))
