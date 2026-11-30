@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 import hashlib
+import importlib.util
+import inspect
 import json
 import os
 import re
@@ -26,10 +28,194 @@ else:
 ROOT = Path(__file__).resolve().parent
 SPEC = json.loads((ROOT / "architecture.json").read_text())
 TOOL_SERVER = ROOT / "tool_server.py"
+BUILD_FILE = ROOT / "workflow.build.json"
+EXTENSIONS_FILE = ROOT / "workflow.extensions.json"
+SUPPORTED_SPEC_SCHEMA = "1.0"
+DEFAULT_EXTENSIONS = {"schema_version": "1.0", "target_runtime": {"name": "codex_sdk"}, "deploy_targets": [], "eval_metrics": []}
+EXTENSION_MODULE_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
+EXTENSION_FUNCTION_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+LEGACY_WARNED = False
 
 
 class EvaluationFailure(ValueError):
     """A final output did not satisfy a caller-provided assertion."""
+
+
+class MetricFailure(ValueError):
+    """A project-local eval metric broke its contract."""
+
+
+def parse_schema_version(value):
+    match = re.fullmatch(r"(\d+)\.(\d+)", str(value))
+    if not match:
+        raise ValueError("Invalid schema version: " + str(value))
+    return int(match.group(1)), int(match.group(2))
+
+
+def build_metadata():
+    if not BUILD_FILE.is_file():
+        return None
+    if BUILD_FILE.is_symlink():
+        raise ValueError("workflow.build.json must not be a symlink")
+    try:
+        value = json.loads(BUILD_FILE.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("Invalid workflow.build.json: " + str(exc)) from exc
+    if not isinstance(value, dict) or value.get("schema_version") != "1.0":
+        raise ValueError("workflow.build.json schema_version must be 1.0")
+    for key in ("builder", "builder_version", "spec_schema_version", "created_at"):
+        if not isinstance(value.get(key), str) or not value[key]:
+            raise ValueError("workflow.build.json is missing " + key)
+    return value
+
+
+def negotiate_build():
+    global LEGACY_WARNED
+    build = build_metadata()
+    supported = parse_schema_version(SUPPORTED_SPEC_SCHEMA)
+    if build is None:
+        if not LEGACY_WARNED:
+            print("warning: workflow.build.json is missing; treating this project as legacy and skipping version negotiation", file=sys.stderr)
+            LEGACY_WARNED = True
+        return {"status": "legacy", "supported_spec_schema_version": SUPPORTED_SPEC_SCHEMA}
+    declared = parse_schema_version(build["spec_schema_version"])
+    actual = parse_schema_version(SPEC.get("schema_version"))
+    if declared != supported:
+        raise ValueError("Incompatible spec schema version " + build["spec_schema_version"] + "; this runtime supports " + SUPPORTED_SPEC_SCHEMA + ". Rebuild the project with a compatible builder.")
+    if actual != supported:
+        raise ValueError("architecture.json schema version " + str(SPEC.get("schema_version")) + " is incompatible with runtime " + SUPPORTED_SPEC_SCHEMA)
+    return {"status": "compatible", "builder": build["builder"], "builder_version": build["builder_version"], "spec_schema_version": build["spec_schema_version"]}
+
+
+def load_extensions():
+    if EXTENSIONS_FILE.is_symlink():
+        raise ValueError("workflow.extensions.json must not be a symlink")
+    if not EXTENSIONS_FILE.is_file():
+        return json.loads(json.dumps(DEFAULT_EXTENSIONS))
+    try:
+        value = json.loads(EXTENSIONS_FILE.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("Invalid workflow.extensions.json: " + str(exc)) from exc
+    if not isinstance(value, dict) or set(value) != {"schema_version", "target_runtime", "deploy_targets", "eval_metrics"}:
+        raise ValueError("workflow.extensions.json must contain exactly schema_version, target_runtime, deploy_targets and eval_metrics")
+    if value["schema_version"] != "1.0":
+        raise ValueError("workflow.extensions.json schema_version must be 1.0")
+    runtime = value["target_runtime"]
+    if not isinstance(runtime, dict) or set(runtime) != {"name"} or runtime["name"] != "codex_sdk":
+        raise ValueError("workflow.extensions.json target_runtime must be codex_sdk")
+    for key in ("deploy_targets", "eval_metrics"):
+        items = value[key]
+        if not isinstance(items, list):
+            raise ValueError(key + " must be a list")
+        seen = set()
+        for item in items:
+            if not isinstance(item, dict) or not set(item) <= {"name", "description", "entrypoint"} or not {"name", "description"} <= set(item):
+                raise ValueError(key + " entries must declare name, description and optional entrypoint")
+            if not isinstance(item["name"], str) or not item["name"] or item["name"] in seen:
+                raise ValueError(key + " names must be unique non-empty strings")
+            if not isinstance(item["description"], str) or not item["description"]:
+                raise ValueError(key + " description is required")
+            seen.add(item["name"])
+            entrypoint = item.get("entrypoint")
+            if key == "deploy_targets":
+                if entrypoint is not None and (not isinstance(entrypoint, str) or entrypoint.startswith(("/", "\\")) or ".." in Path(entrypoint).parts):
+                    raise ValueError("deploy target entrypoint must be a safe relative path")
+                continue
+            if not isinstance(entrypoint, str) or entrypoint.count(":") != 1:
+                raise ValueError("eval metric entrypoint must be module:function")
+            module, function = entrypoint.split(":")
+            if not EXTENSION_MODULE_PATTERN.fullmatch(module) or not EXTENSION_FUNCTION_PATTERN.fullmatch(function):
+                raise ValueError("eval metric entrypoint must be a relative module:function")
+    return value
+
+
+def extension_summary():
+    legacy = not EXTENSIONS_FILE.is_file() and not EXTENSIONS_FILE.is_symlink()
+    try:
+        manifest = load_extensions()
+    except ValueError as exc:
+        return {"status": "invalid", "error": str(exc)}
+    return {
+        "status": "legacy" if legacy else "declared",
+        "target_runtime": manifest["target_runtime"]["name"],
+        "deploy_targets": [item["name"] for item in manifest["deploy_targets"]],
+        "eval_metrics": [item["name"] for item in manifest["eval_metrics"]],
+    }
+
+
+def metric_file(module):
+    base = ROOT.joinpath(*module.split("."))
+    for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+        if candidate.exists() or candidate.is_symlink():
+            current = ROOT
+            for part in candidate.relative_to(ROOT).parts:
+                current = current / part
+                if current.is_symlink():
+                    raise ValueError("Metric module must not use symlinks: " + module)
+            if not candidate.resolve().is_relative_to(ROOT):
+                raise ValueError("Metric module escapes the project root: " + module)
+            if not candidate.is_file():
+                raise ValueError("Metric module not found: " + module)
+            return candidate
+    raise ValueError("Metric module not found: " + module)
+
+
+def extension_metric(name):
+    manifest = load_extensions()
+    entry = next((item for item in manifest["eval_metrics"] if item["name"] == name), None)
+    if entry is None:
+        declared = ", ".join(item["name"] for item in manifest["eval_metrics"]) or "none"
+        raise ValueError("Unknown eval metric: " + name + " (declared: " + declared + ")")
+    module_name, function_name = entry["entrypoint"].split(":")
+    path = metric_file(module_name)
+    unique = "workflow_metric_" + hashlib.sha256(str(path).encode()).hexdigest()[:12]
+    module_spec = importlib.util.spec_from_file_location(unique, path)
+    if module_spec is None or module_spec.loader is None:
+        raise ValueError("Cannot import metric module: " + module_name)
+    module = importlib.util.module_from_spec(module_spec)
+    sys.path.insert(0, str(ROOT))
+    try:
+        sys.modules[unique] = module
+        module_spec.loader.exec_module(module)
+    except Exception as exc:
+        sys.modules.pop(unique, None)
+        raise ValueError("Metric module " + module_name + " failed to import: " + type(exc).__name__ + ": " + str(exc)) from exc
+    finally:
+        sys.path.remove(str(ROOT))
+    function = getattr(module, function_name, None)
+    if not callable(function):
+        raise ValueError("Metric function not found: " + entry["entrypoint"])
+    try:
+        parameters = list(inspect.signature(function).parameters.values())
+    except (TypeError, ValueError):
+        parameters = []
+    takes_three = any(parameter.kind == parameter.VAR_POSITIONAL for parameter in parameters) or len([parameter for parameter in parameters if parameter.kind in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)]) >= 3
+    if not takes_three:
+        raise ValueError("Eval metric " + name + " must accept (case, output, state)")
+    return function
+
+
+def metric_outcome(name, function, case, output, state):
+    try:
+        value = function(case, output, state)
+    except Exception as exc:
+        raise MetricFailure("Eval metric " + name + " raised " + type(exc).__name__ + ": " + str(exc)) from exc
+    if isinstance(value, bool):
+        return {"passed": value, "score": None, "reason": None}
+    if isinstance(value, dict):
+        unknown = set(value) - {"passed", "score", "reason"}
+        if unknown:
+            raise MetricFailure("Eval metric " + name + " returned unknown keys: " + ", ".join(sorted(unknown)))
+        if not isinstance(value.get("passed"), bool):
+            raise MetricFailure("Eval metric " + name + " result requires a boolean passed")
+        score = value.get("score")
+        if score is not None and (isinstance(score, bool) or not isinstance(score, (int, float))):
+            raise MetricFailure("Eval metric " + name + " score must be a number")
+        reason = value.get("reason")
+        if reason is not None and not isinstance(reason, str):
+            raise MetricFailure("Eval metric " + name + " reason must be a string")
+        return {"passed": value["passed"], "score": score, "reason": reason}
+    raise MetricFailure("Eval metric " + name + " must return a bool or {passed, score?, reason?}")
 
 
 def completed(result, schema):
@@ -256,10 +442,11 @@ def validate_dataset(dataset):
     return dataset
 
 
-async def eval_dataset(dataset, *, state_dir, approve_writes=False, min_pass_rate=1.0, report_path=None):
+async def eval_dataset(dataset, *, state_dir, approve_writes=False, min_pass_rate=1.0, report_path=None, metrics=None):
     validate_dataset(dataset)
     if not 0 <= min_pass_rate <= 1:
         raise ValueError("min_pass_rate must be between 0 and 1")
+    metric_functions = {name: extension_metric(name) for name in metrics or []}
     state_dir = Path(state_dir)
     eval_run = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + secrets.token_hex(4)
     eval_dir = state_dir / "eval" / eval_run
@@ -270,14 +457,22 @@ async def eval_dataset(dataset, *, state_dir, approve_writes=False, min_pass_rat
         state = None
         status = "passed"
         error = None
+        metric_results = {}
         try:
             state = await run(case["input"], state_path=eval_dir / (case["id"] + ".json"), approve_writes=approve_writes)
             if state.get("status") != "passed":
                 raise EvaluationFailure("Workflow finished with status " + str(state.get("status")))
             assert_output(state.get("output"), case.get("assertions", []), case["input"])
+            for name, function in metric_functions.items():
+                metric_results[name] = metric_outcome(name, function, case, state.get("output"), state)
+                if not metric_results[name]["passed"]:
+                    reason = metric_results[name].get("reason")
+                    raise EvaluationFailure("Metric failed: " + name + (": " + reason if reason else ""))
         except EvaluationFailure as exc:
             status = "failed"
             error = str(exc)
+        except MetricFailure:
+            raise
         except Exception as exc:
             status = "error"
             error = str(exc) or type(exc).__name__
@@ -288,7 +483,7 @@ async def eval_dataset(dataset, *, state_dir, approve_writes=False, min_pass_rat
         else:
             errors += 1
         duration_ms = (state or {}).get("duration_ms")
-        cases.append({"id": case["id"], "status": status, "error": error, "tokens": (state or {}).get("tokens", 0), "turns": (state or {}).get("turns", 0), "duration_ms": duration_ms if duration_ms is not None else round((time.time() - started) * 1000)})
+        cases.append({"id": case["id"], "status": status, "error": error, "metrics": metric_results, "tokens": (state or {}).get("tokens", 0), "turns": (state or {}).get("turns", 0), "duration_ms": duration_ms if duration_ms is not None else round((time.time() - started) * 1000)})
     total = len(cases)
     pass_rate = passed / total if total else 0.0
     report = {
@@ -298,6 +493,7 @@ async def eval_dataset(dataset, *, state_dir, approve_writes=False, min_pass_rat
         "spec_revision": SPEC["revision"],
         "spec_sha256": canonical_sha256(SPEC),
         "dataset_sha256": canonical_sha256(dataset),
+        "metrics": sorted(metric_functions),
         "eval_run": eval_run,
         "summary": {"total": total, "passed": passed, "failed": failed, "errors": errors, "pass_rate": pass_rate},
         "cases": cases,
@@ -345,6 +541,59 @@ def compare_reports(old, new):
     spec_changed = old.get("spec_sha256") != new.get("spec_sha256")
     status = "not_comparable" if spec_changed else "regressed" if regressed else "passed"
     return {"status": status, "spec_changed": spec_changed, "improved": improved, "regressed": regressed, "unchanged": unchanged, "new": added, "removed": removed, "cases": cases}
+
+
+def normalize_error(text):
+    text = re.sub(r"0x[0-9a-fA-F]+", "<id>", str(text or ""))
+    text = re.sub(r"\b[0-9a-fA-F]{8,}\b", "<id>", text)
+    text = re.sub(r"\d+(?:\.\d+)?", "<n>", text)
+    return " ".join(text.split())
+
+
+def analyze_report(report):
+    if not isinstance(report, dict) or report.get("schema_version") != "1.0":
+        raise ValueError("Eval report schema_version must be 1.0")
+    cases = report.get("cases")
+    if not isinstance(cases, list):
+        raise ValueError("Eval report cases must be a list")
+    clusters = {}
+    counts = {"failed": 0, "error": 0}
+    for case in cases:
+        if not isinstance(case, dict) or not isinstance(case.get("id"), str) or case.get("status") not in {"passed", "failed", "error"}:
+            raise ValueError("Eval report case is malformed")
+        if case["status"] not in counts:
+            continue
+        counts[case["status"]] += 1
+        key = case["status"] + ": " + normalize_error(case.get("error"))
+        clusters.setdefault(key, []).append(case["id"])
+    ordered = [{"key": key, "count": len(ids), "cases": ids} for key, ids in sorted(clusters.items())]
+    return {"schema_version": "1.0", "clusters": ordered, "summary": {"total_cases": len(cases), "failed": counts["failed"], "errors": counts["error"], "clusters": len(ordered)}}
+
+
+def info_report():
+    build = build_metadata()
+    extensions = extension_summary()
+    result = {
+        "status": "ok",
+        "spec_revision": SPEC["revision"],
+        "spec_schema_version": SPEC.get("schema_version"),
+        "runtime_target": SPEC["runtime"]["target"],
+        "supported_spec_schema_version": SUPPORTED_SPEC_SCHEMA,
+        "builder": None,
+        "builder_version": None,
+        "created_at": None,
+        "version_negotiation": "legacy" if build is None else "compatible",
+        "extensions": extensions,
+    }
+    if build is not None:
+        result.update(builder=build["builder"], builder_version=build["builder_version"], created_at=build["created_at"], spec_schema_version=build["spec_schema_version"])
+        try:
+            negotiate_build()
+        except ValueError as exc:
+            result.update(status="failed", version_negotiation="incompatible", error=str(exc))
+    if extensions["status"] == "invalid":
+        result["status"] = "failed"
+    return result
 
 
 def otlp_attribute(key, value):
@@ -455,6 +704,8 @@ def post_trace(document, endpoint):
 
 
 async def run(request, *, state_path=None, approve_writes=False, recover=False):
+    negotiate_build()
+    load_extensions()
     request = json.loads(json.dumps(request))
     if any(agent["sandbox"] == "workspace_write" for agent in SPEC["agents"]) and not approve_writes:
         raise PermissionError("Workflow includes local write agents; explicit approve_writes is required")
@@ -928,13 +1179,14 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
 
 def main():
     parser = argparse.ArgumentParser(description="Run, inspect, and verify this Codex SDK workflow")
-    parser.add_argument("operation", choices=["run", "recover", "status", "verify", "serve", "eval", "compare", "trace", "cost"])
+    parser.add_argument("operation", choices=["run", "recover", "status", "verify", "serve", "eval", "compare", "analyze", "info", "trace", "cost"])
     parser.add_argument("--input")
     parser.add_argument("--run-id", default="latest")
     parser.add_argument("--state-dir", type=Path, default=state_directory(ROOT))
     parser.add_argument("--approve-writes", action="store_true")
     parser.add_argument("--dataset")
     parser.add_argument("--min-pass-rate", type=float, default=1.0)
+    parser.add_argument("--metric", action="append", default=[])
     parser.add_argument("--report", type=Path)
     parser.add_argument("--old", type=Path)
     parser.add_argument("--new", type=Path)
@@ -946,6 +1198,20 @@ def main():
     if not args.run_id.replace("-", "").replace("_", "").isalnum():
         parser.error("Invalid run ID")
     state_path = args.state_dir / f"{args.run_id}.json"
+    if args.operation == "info":
+        result = info_report()
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result["status"] == "ok" else 1
+    if args.operation == "analyze":
+        if not args.report:
+            parser.error("--report is required for analyze")
+        try:
+            analysis = analyze_report(json.loads(args.report.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
+            return 1
+        print(json.dumps(analysis, ensure_ascii=False))
+        return 0
     if args.operation == "serve":
         if __package__:
             from .mcp_server import serve
@@ -957,7 +1223,7 @@ def main():
     if args.operation == "eval":
         if not args.dataset:
             parser.error("--dataset is required for eval")
-        report = asyncio.run(eval_dataset(json.loads(Path(args.dataset).read_text()), state_dir=args.state_dir, approve_writes=args.approve_writes, min_pass_rate=args.min_pass_rate, report_path=args.report))
+        report = asyncio.run(eval_dataset(json.loads(Path(args.dataset).read_text()), state_dir=args.state_dir, approve_writes=args.approve_writes, min_pass_rate=args.min_pass_rate, report_path=args.report, metrics=args.metric))
         print(json.dumps(report, ensure_ascii=False))
         return 0 if report["status"] == "passed" else 1
     if args.operation == "compare":

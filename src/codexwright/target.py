@@ -1,9 +1,12 @@
 """Prepare runnable SDK projects and derive actual file proposals from staged work."""
 
 import json
+import time
 from pathlib import Path
 
+from . import __version__
 from .errors import CodexwrightError
+from .extensions import default_manifest
 from .workspace import relative_file
 
 
@@ -13,6 +16,18 @@ def scaffold(root, spec):
     files = {
         "__init__.py": '"""Standalone Codex SDK workflow package."""\n',
         "architecture.json": json.dumps(spec.model_dump(mode="json"), ensure_ascii=False, indent=2),
+        "workflow.build.json": json.dumps(
+            {
+                "schema_version": "1.0",
+                "builder": "codexwright",
+                "builder_version": __version__,
+                "spec_schema_version": spec.schema_version,
+                "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            },
+            indent=2,
+        )
+        + "\n",
+        "workflow.extensions.json": json.dumps(default_manifest(), indent=2) + "\n",
         "run_workflow.py": (template_root / "run_workflow.py").read_text(),
         "execution.py": (template_root / "execution.py").read_text(),
         "pyproject.toml": '[build-system]\nrequires = ["setuptools>=75"]\nbuild-backend = "setuptools.build_meta"\n\n[project]\nname = "generated-codex-workflow"\nversion = "0.1.0"\nrequires-python = ">=3.10"\ndependencies = ["openai-codex==0.167.0", "jsonschema>=4.26,<5", "mcp==2.3.0", "tomli>=2,<3; python_version < \'3.11\'"]\n\n[tool.setuptools]\npackages = ["codex_workflow"]\n\n[tool.setuptools.package-dir]\ncodex_workflow = "."\n\n[tool.setuptools.package-data]\ncodex_workflow = ["architecture.json", "*.json", "skills/**/*.md", "skills/**/*.py", "tools/*.py"]\n\n[project.scripts]\nmas = "codex_workflow.run_workflow:main"\n',
