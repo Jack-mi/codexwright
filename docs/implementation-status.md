@@ -93,8 +93,9 @@ cost, deploy scaffold and YAML validation pass locally. A fresh wheel install
 passes the installed-wheel MCP/CLI check; a project generated from that wheel
 runs `healthcheck.py`, `--help`, `trace`, `cost` and `compare`, and its generated
 CI YAML parses. A `generated-docker` CI job now builds and runs a scaffolded
-image via `scripts/docker_check.py`. Not yet done: that job's first real run,
-the first GitHub Actions Linux/installed-wheel run, real host UI
+image via `scripts/docker_check.py`; a clean venv install of the same scaffold
+passes `healthcheck.py`, `mas --help` and `mas info` locally. Not yet done: that
+job's first real run, the first GitHub Actions Linux/installed-wheel run, real host UI
 commissioning, a built-in LLM judge (failure clustering is now `mas analyze`;
 a judge is a custom metric), and live eval/trace runs against an authenticated
 model.
