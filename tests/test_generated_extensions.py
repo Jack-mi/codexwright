@@ -46,6 +46,12 @@ def test_scaffold_writes_build_and_extension_metadata(generated):
     assert json.loads((generated.ROOT / "workflow.extensions.json").read_text()) == default_manifest()
 
 
+def test_scaffold_readme_lists_eval_and_observe_operations(generated):
+    text = (generated.ROOT / "README.md").read_text(encoding="utf-8")
+    for operation in ("eval", "compare", "analyze", "info", "trace", "cost"):
+        assert f"`{operation}`" in text, operation
+
+
 def test_info_reports_versions_runtime_and_extensions(generated, monkeypatch, capsys):
     code, report = run_main(generated, monkeypatch, capsys, ["info"])
     assert code == 0
