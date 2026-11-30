@@ -150,6 +150,19 @@ def test_info_flags_stale_reference(tmp_path, monkeypatch, capsys):
     assert "codexwright: stale" in capsys.readouterr().out
 
 
+def test_setup_skips_symlinked_skill_directory(tmp_path, monkeypatch, capsys):
+    home = _home(tmp_path, monkeypatch, "codex")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    skill_dir = home / HOST_DIRS["codex"] / "skills" / "codexwright"
+    skill_dir.parent.mkdir(parents=True)
+    skill_dir.symlink_to(outside, target_is_directory=True)
+
+    assert cli.main(["setup", "--host", "codex"]) == 0
+    assert not list(outside.iterdir())
+    assert "symlink" in capsys.readouterr().out
+
+
 def test_no_builder_operation_subcommands(tmp_path, monkeypatch, capsys):
     _home(tmp_path, monkeypatch)
     assert cli.main([]) == 0

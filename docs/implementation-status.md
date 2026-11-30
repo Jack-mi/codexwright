@@ -126,7 +126,7 @@ The P2 ecosystem slice is implemented:
 - A capability recipe catalog plus docs for extensions, telemetry, release and
   host commissioning, linked from `docs/index.md`, `llms.txt` and the README.
 
-Evidence: the full suite passes 333 tests, one skipped test and six example
+Evidence: the full suite passes 334 tests, one skipped test and six example
 subtests. Targeted suites cover skills/CLI/adapters (19), extensions/eval/
 workflow (40), telemetry (14) and the host matrix (3).
 `scripts/installed_wheel_check.py` passes with all five packaged Skills and ten

@@ -63,6 +63,16 @@ def _target_dir(host: str, scope: str, project: str | None, name: str) -> Path:
     return _config_dir(host, scope, project).joinpath("skills", name)
 
 
+def _has_symlink(path: Path, boundary: Path) -> bool:
+    current = path
+    while True:
+        if current.is_symlink():
+            return True
+        if current == boundary or current == current.parent:
+            return False
+        current = current.parent
+
+
 def _detected_hosts(scope: str, project: str | None) -> list[str]:
     return [host for host in HOSTS if _config_dir(host, scope, project).is_dir()]
 
@@ -181,6 +191,9 @@ def _run(args, *, force: bool) -> int:
     for host in hosts:
         for name, directory in _packaged_skills().items():
             target_dir = _target_dir(host, args.scope, project, name)
+            if _has_symlink(target_dir, _config_dir(host, args.scope, project)):
+                results.append((host, "skipped", f"{target_dir} (symlink)"))
+                continue
             for relative, content in _skill_files(directory).items():
                 results.append((host,) + _install_one(
                     target_dir / relative, content,
