@@ -125,7 +125,7 @@ The P2 ecosystem slice is implemented:
 
 Evidence: the full suite passes 329 tests, one skipped test and six example
 subtests. Targeted suites cover skills/CLI/adapters (19), extensions/eval/
-workflow (40), telemetry (13) and the host matrix (3).
+workflow (40), telemetry (14) and the host matrix (3).
 `scripts/installed_wheel_check.py` passes with all five packaged Skills and ten
 tools; `scripts/host_matrix.py` passes for Codex, Claude Code and OpenCode;
 `scripts/edit_regression.py --mode static` passes 10/10; every workflow YAML
