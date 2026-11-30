@@ -35,12 +35,17 @@ _STATUS_ORDER = ("installed", "updated", "unchanged", "skipped",
 
 def _packaged_skills() -> dict[str, Path]:
     root = Path(__file__).resolve().parent / "skill"
-    return {path.parent.name: path for path in sorted(root.glob("*/SKILL.md"))}
+    return {path.parent.name: path.parent for path in sorted(root.glob("*/SKILL.md"))}
 
 
 def _read_packaged_skills() -> dict[str, str]:
-    return {name: path.read_text(encoding="utf-8")
+    return {name: (path / "SKILL.md").read_text(encoding="utf-8")
             for name, path in _packaged_skills().items()}
+
+
+def _skill_files(directory: Path) -> dict[Path, str]:
+    return {path.relative_to(directory): path.read_text(encoding="utf-8")
+            for path in sorted(directory.rglob("*.md"))}
 
 
 def _skill_version(text: str) -> str:
@@ -54,8 +59,8 @@ def _config_dir(host: str, scope: str, project: str | None) -> Path:
     return Path.home() / _USER_CONFIG_DIRS[host]
 
 
-def _target_path(host: str, scope: str, project: str | None, name: str) -> Path:
-    return _config_dir(host, scope, project).joinpath("skills", name, "SKILL.md")
+def _target_dir(host: str, scope: str, project: str | None, name: str) -> Path:
+    return _config_dir(host, scope, project).joinpath("skills", name)
 
 
 def _detected_hosts(scope: str, project: str | None) -> list[str]:
@@ -164,7 +169,7 @@ def _run(args, *, force: bool) -> int:
     skills = _read_packaged_skills()
     if force and not args.hosts:
         installed = [h for h in HOSTS
-                     if any(_target_path(h, args.scope, project, n).exists() for n in skills)]
+                     if any(_target_dir(h, args.scope, project, n).exists() for n in skills)]
         hosts = installed or _detected_hosts(args.scope, project)
     else:
         hosts = _resolve_hosts(args.hosts, args.scope, project)
@@ -172,14 +177,15 @@ def _run(args, *, force: bool) -> int:
         print("No host configuration directories detected. "
               "Use --host codex|claude|opencode|all to force installation.")
         return 0
-    results = [
-        (host,) + _install_one(
-            _target_path(host, args.scope, project, name), content,
-            force=force, dry_run=args.dry_run,
-        )
-        for host in hosts
-        for name, content in skills.items()
-    ]
+    results = []
+    for host in hosts:
+        for name, directory in _packaged_skills().items():
+            target_dir = _target_dir(host, args.scope, project, name)
+            for relative, content in _skill_files(directory).items():
+                results.append((host,) + _install_one(
+                    target_dir / relative, content,
+                    force=force, dry_run=args.dry_run,
+                ))
     flat = [(status, label) for _, status, label in results]
     _print_results("update" if force else "setup", args.scope, flat, args.dry_run)
     if not args.dry_run:
@@ -201,15 +207,21 @@ def _cmd_info(args) -> int:
     print("hosts (user scope):")
     for host in HOSTS:
         print(f"  {host}:")
-        for name, text in skills.items():
-            target = _target_path(host, "user", None, name)
-            if target.is_symlink():
+        for name, directory in _packaged_skills().items():
+            target = _target_dir(host, "user", None, name)
+            if target.is_symlink() or (target / "SKILL.md").is_symlink():
                 status = "symlinked"
-            elif not target.exists():
+            elif not (target / "SKILL.md").exists():
                 status = "not installed"
             else:
                 try:
-                    status = "current" if target.read_text(encoding="utf-8") == text else "stale"
+                    files = _skill_files(directory)
+                    status = "current" if all(
+                        (target / relative).read_text(encoding="utf-8") == content
+                        for relative, content in files.items()
+                    ) else "stale"
+                except FileNotFoundError:
+                    status = "stale"
                 except OSError:
                     status = "unreadable"
             print(f"    {name}: {status} ({target})")

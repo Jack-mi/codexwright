@@ -51,6 +51,9 @@ def main():
     for name in ("codexwright", "codexwright-build", "codexwright-eval", "codexwright-deploy", "codexwright-observe"):
         if not (skill_root / name / "SKILL.md").is_file():
             raise RuntimeError(f"Packaged Skill is missing: {name}")
+    for reference in ("recipes.md", "troubleshooting.md"):
+        if not (skill_root / "codexwright" / "references" / reference).is_file():
+            raise RuntimeError(f"Packaged Skill reference is missing: {reference}")
     distribution = importlib.metadata.distribution("codexwright")
     names = [str(item) for item in distribution.files or []]
     if not any(name.endswith("LICENSE") for name in names):

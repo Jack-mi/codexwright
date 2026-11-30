@@ -37,7 +37,10 @@ def _skill_rel(name):
 
 
 def _packaged_text(name="codexwright"):
-    return cli._packaged_skills()[name].read_text(encoding="utf-8")
+    return (cli._packaged_skills()[name] / "SKILL.md").read_text(encoding="utf-8")
+
+
+REFERENCES = ("recipes.md", "troubleshooting.md")
 
 
 def test_installs_all_detected_hosts_user_and_project(tmp_path, monkeypatch):
@@ -47,6 +50,9 @@ def test_installs_all_detected_hosts_user_and_project(tmp_path, monkeypatch):
         for name in SKILLS:
             target = home / HOST_DIRS[host] / _skill_rel(name)
             assert target.read_text(encoding="utf-8") == _packaged_text(name), (host, name)
+        for reference in REFERENCES:
+            target = home / HOST_DIRS[host] / "skills" / "codexwright" / "references" / reference
+            assert target.is_file(), (host, reference)
 
     project = tmp_path / "project"
     project.mkdir()
@@ -57,6 +63,7 @@ def test_installs_all_detected_hosts_user_and_project(tmp_path, monkeypatch):
         for name in SKILLS:
             target = project / rel / _skill_rel(name)
             assert target.read_text(encoding="utf-8") == _packaged_text(name), (host, name)
+        assert (project / rel / "skills" / "codexwright" / "references" / "recipes.md").is_file(), host
 
 
 def test_project_scope_requires_project(tmp_path, monkeypatch, capsys):
@@ -110,6 +117,7 @@ def test_dry_run_writes_nothing(tmp_path, monkeypatch):
     target = home / HOST_DIRS["codex"] / _skill_rel("codexwright")
     assert cli.main(["setup", "--dry-run"]) == 0
     assert not target.exists()
+    assert not (home / HOST_DIRS["codex"] / "skills" / "codexwright" / "references").exists()
     assert not (home / HOST_DIRS["codex"] / _skill_rel("codexwright-eval")).exists()
 
 
@@ -118,6 +126,7 @@ def test_force_host_creates_missing_config_dir(tmp_path, monkeypatch):
     assert cli.main(["setup", "--host", "codex"]) == 0
     for name in SKILLS:
         assert (home / HOST_DIRS["codex"] / _skill_rel(name)).exists(), name
+    assert (home / HOST_DIRS["codex"] / "skills" / "codexwright" / "references" / "troubleshooting.md").exists()
 
 
 def test_info_reports_version(tmp_path, monkeypatch, capsys):
@@ -129,6 +138,16 @@ def test_info_reports_version(tmp_path, monkeypatch, capsys):
     assert __version__ in out
     for name in SKILLS:
         assert f"{name}: current" in out, name
+
+
+def test_info_flags_stale_reference(tmp_path, monkeypatch, capsys):
+    home = _home(tmp_path, monkeypatch, "codex")
+    assert cli.main(["setup"]) == 0
+    reference = home / HOST_DIRS["codex"] / "skills" / "codexwright" / "references" / "recipes.md"
+    reference.write_text("DIFFERENT\n", encoding="utf-8")
+    capsys.readouterr()
+    assert cli.main(["info"]) == 0
+    assert "codexwright: stale" in capsys.readouterr().out
 
 
 def test_no_builder_operation_subcommands(tmp_path, monkeypatch, capsys):

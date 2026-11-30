@@ -118,9 +118,10 @@ own landing plan, command and acceptance check.
 ## P2 - Grow the ecosystem
 
 - [x] Split the single Skill into workflow / build / eval / deploy / observe
-  phases with `requires` metadata. `codexwright setup|update` installs all five;
-  `codexwright info` reports each one. Source, package and both adapter copies
-  stay byte-identical (`tests/test_skill_sync.py`).
+  phases with `requires` metadata. `codexwright setup|update` installs all five
+  plus the entry Skill's `references/` files; `codexwright info` checks every
+  packaged file. Source, package and both adapter copies stay byte-identical
+  (`tests/test_skill_sync.py`).
 - [x] Add bounded extension points for target runtime, deploy target and eval
   metric; never bypass apply. `workflow.extensions.json` allows only
   `target_runtime=codex_sdk`, declaration-only deploy targets and project-local

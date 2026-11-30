@@ -103,8 +103,8 @@ The P2 ecosystem slice is implemented:
   `codexwright-eval`, `codexwright-deploy` and `codexwright-observe`. Each
   records `version` and `metadata.requires` (bins, codexwright version range,
   MCP tools). `codexwright setup|update` installs all five, `codexwright info`
-  reports each one, and the source, wheel and both adapter copies stay
-  byte-identical.
+  checks every packaged file, the entry Skill ships its `references/` files, and
+  the source, wheel and both adapter copies stay byte-identical.
 - `workflow.extensions.json` with a strict schema: `target_runtime=codex_sdk`,
   declaration-only deploy targets, and project-local `module:function` eval
   metrics. Unknown keys, symlinks, duplicate names and escaping paths are
@@ -120,8 +120,8 @@ The P2 ecosystem slice is implemented:
 - A capability recipe catalog plus docs for extensions, telemetry, release and
   host commissioning, linked from `docs/index.md`, `llms.txt` and the README.
 
-Evidence: the full suite passes 323 tests, one skipped test and six example
-subtests. Targeted suites cover skills/CLI/adapters (16), extensions/eval/
+Evidence: the full suite passes 326 tests, one skipped test and six example
+subtests. Targeted suites cover skills/CLI/adapters (19), extensions/eval/
 workflow (40), telemetry (13) and the host matrix (3).
 `scripts/installed_wheel_check.py` passes with all five packaged Skills and ten
 tools; `scripts/host_matrix.py` passes for Codex, Claude Code and OpenCode;
