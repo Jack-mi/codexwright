@@ -21,3 +21,18 @@ def test_static_run_writes_json_report(tmp_path):
     assert report["mode"] == "static"
     assert report["summary"] == {"total": 1, "passed": 1, "failed": 0}
     assert report["cases"][0]["name"] == "empty-proposal"
+
+
+def test_case_exception_is_recorded_as_failure(tmp_path, monkeypatch):
+    module = load_harness()
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("runtime unavailable")
+
+    monkeypatch.setattr(module, "run_case", fail)
+    output = tmp_path / "report.json"
+    code = module.main(["--mode", "static", "--case", "empty-proposal", "--output", str(output)])
+    assert code == 1
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["summary"] == {"total": 1, "passed": 0, "failed": 1}
+    assert "RuntimeError: runtime unavailable" in report["cases"][0]["observed"]

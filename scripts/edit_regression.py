@@ -273,7 +273,10 @@ def main(argv=None):
     failures = 0
     records = []
     for case in selected:
-        ok, observed = run_case(case, live=args.mode == "live", max_tokens=args.max_tokens)
+        try:
+            ok, observed = run_case(case, live=args.mode == "live", max_tokens=args.max_tokens)
+        except Exception as exc:
+            ok, observed = False, f"error: {type(exc).__name__}: {str(exc)[:500]}"
         failures += 0 if ok else 1
         print(f"{case['name']:<30}{'PASS' if ok else 'FAIL':<8}{observed}")
         records.append({"name": case["name"], "result": "pass" if ok else "fail", "observed": observed})
