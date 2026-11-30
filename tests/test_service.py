@@ -35,6 +35,15 @@ class FakeRuntime:
         return SimpleNamespace(final_response=json.dumps(self.response) if kwargs.get("schema") else "Ready")
 
 
+def test_builder_instructions_require_an_executable_eval_dataset():
+    from codexwright.service import ARCHITECT_INSTRUCTIONS, BUILD_INSTRUCTIONS
+
+    assert "tests/eval.json" in ARCHITECT_INSTRUCTIONS
+    assert "tests/eval.json" in BUILD_INSTRUCTIONS
+    assert "mas eval" in ARCHITECT_INSTRUCTIONS
+    assert "mas eval" in BUILD_INSTRUCTIONS
+
+
 def setup_workspace(tmp_path):
     root = tmp_path / "target"; root.mkdir()
     service = BuildService(tmp_path / "state", runtime_factory=FakeRuntime)

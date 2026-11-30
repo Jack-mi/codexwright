@@ -212,6 +212,8 @@ def canonical_sha256(value):
 
 
 CASE_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+ASSERTION_OPERATORS = {"equals", "input_equals", "nonempty", "contains"}
+ASSERTION_TRANSFORMS = {"identity", "upper", "lower", "strip"}
 
 
 def validate_dataset(dataset):
@@ -234,8 +236,23 @@ def validate_dataset(dataset):
         seen.add(case_id)
         if not isinstance(case.get("input"), dict):
             raise ValueError("Eval case input must be an object")
-        if not isinstance(case.get("assertions", []), list):
+        assertions = case.get("assertions", [])
+        if not isinstance(assertions, list):
             raise ValueError("Eval case assertions must be a list")
+        for assertion in assertions:
+            if not isinstance(assertion, dict):
+                raise ValueError("Eval assertion must be an object")
+            if not isinstance(assertion.get("field"), str) or not assertion["field"]:
+                raise ValueError("Eval assertion field is required")
+            operator = assertion.get("operator")
+            if operator not in ASSERTION_OPERATORS:
+                raise ValueError("Unknown eval assertion operator: " + str(operator))
+            if operator in {"equals", "input_equals", "contains"} and "value" not in assertion:
+                raise ValueError("Eval assertion requires a value")
+            if operator == "input_equals" and (not isinstance(assertion.get("value"), str) or not assertion["value"].startswith("input.")):
+                raise ValueError("input_equals requires an input.* field reference")
+            if assertion.get("transform", "identity") not in ASSERTION_TRANSFORMS:
+                raise ValueError("Unknown eval assertion transform")
     return dataset
 
 

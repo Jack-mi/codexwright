@@ -123,6 +123,13 @@ def test_failed_assertion_sets_pass_rate_zero(generated, tmp_path):
     assert "acceptance failed" in report["cases"][0]["error"]
 
 
+def test_invalid_dataset_assertion_is_rejected_before_running(generated, tmp_path):
+    data = dataset({"id": "bad", "input": {"value": "good"}, "assertions": [{"field": "value", "operator": "unknown"}]})
+    with pytest.raises(ValueError, match="operator"):
+        asyncio.run(generated.eval_dataset(data, state_dir=tmp_path / "state", report_path=tmp_path / "report.json"))
+    assert not (tmp_path / "state").exists()
+
+
 def test_min_pass_rate_threshold_via_cli(generated, tmp_path, monkeypatch, capsys):
     FakeCodex.responses = {"good": "OK", "bad": "BAD"}
     data = dataset(case("good", "good"), case("bad", "bad"))

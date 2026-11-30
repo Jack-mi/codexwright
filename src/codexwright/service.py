@@ -53,6 +53,7 @@ Output schemas are ordinary self-contained JSON Schema objects; no network refer
 Every packet has id/agent/prompt/depends_on/output_schema/acceptance. The final packet schema must
 match outputs_schema. A sufficient single-agent baseline means exactly one agent.
 Checks use artifact/compile/import/unittest/pytest/cli_smoke/codex_smoke/tool_smoke/migration.
+For new and migrated projects, require tests/eval.json with at least one deterministic case (input matching inputs_schema plus executable assertions); the generated CI runs mas eval when it exists.
 Tools are bounded read_file/list_files builtins with exact schemas, Python CLI modules, or project-local Python stdio MCP servers. Never enable a general shell as a tool. Builtin/MCP checks target tool_server.py with arguments ["smoke",tool_name,input_json]; CLI checks target the declared module.
 New and migrated projects require a required=true codex_smoke check with an actual runnable Python entrypoint and sample arguments. Offline tests cannot replace it. Declare and generate the smoke request file or inline JSON arguments.
 For new projects use run_workflow.py and architecture.json entrypoints and tests/test_workflow.py.
@@ -89,6 +90,7 @@ Do not install packages. The host owns deterministic checks and acceptance.
 sdk_capabilities.builder_python is the installed interpreter with the public SDK and MCP dependencies.
 If inspecting imports, use that interpreter rather than a system python3 from PATH. Host-owned offline/live checks run after your implementation; report unresolved only for missing implementation or an actual blocking requirement, never merely for host checks awaiting execution/approval. Do not run a live model smoke test yourself.
 Create meaningful tests and runnable CLI/MCP inputs rather than tests that simply assert files exist.
+Create tests/eval.json with deterministic cases and assertions; it must run with the generated `mas eval` command.
 The verifier mounts source read-only. Tests must use the system temporary directory, never write temporary files beneath the source tree. Target MCP uses installed mcp 2.3.0 MCPServer from mcp.server.mcpserver, not legacy Server decorators. Use ToolAnnotations snake_case constructor fields and structured content.
 Keep artifacts text-based. Do not edit .git, .codex, .claude, .opencode, secrets or dependencies unrelated
 to the target. If migrating, remove only the old Agent runtime paths listed in the approved scope,
