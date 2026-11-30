@@ -42,6 +42,23 @@ The distribution, Python import package, plugin, Skills, MCP server/tools/resour
 
 Source and independent installed-wheel suites each pass 180 tests, one skipped test and six example subtests. The clean wheel contains no old Python package. Independent stdio discovery reports ten `codexwright_*` tools and two `codexwright://` resource templates; bootstrap, launcher, local-link and brand-asset checks pass. Evidence is in `acceptance-evidence/codexwright-0.5-rename.json`. Fresh host UI commissioning and live model behavior were not repeated.
 
+## P0 Iteration-Space Follow-up: 2026-11-30
+
+The first P0 slice from the `google/agents-cli` comparison is implemented:
+Apache-2.0 license and PyPI-ready metadata; a setup-only `codexwright`
+`setup|update|info|review` command that installs the Skill into Codex, Claude
+Code and OpenCode user/project scopes; a packaged Skill copy kept byte-identical
+to every adapter copy; a local review dashboard with page-by-page diff review,
+native OS confirmation and one-use approval binding; pytest exit 4/5 diagnosis;
+and a 10-case edit regression matrix plus an opt-in live harness.
+
+Evidence: source suite passes 246 tests, one skipped test and six example
+subtests; `scripts/edit_regression.py --mode static` passes 10/10; the built
+wheel contains `codexwright/skill/SKILL.md`, `LICENSE` and the `codexwright`
+console script. Not yet done: PyPI publication, real-human approval
+commissioning on the three hosts, and the 10 live edit cases against an
+authenticated runtime.
+
 ## 0.3.0 MCP-Only Migration
 
 The builder command module and console scripts are removed. The standalone MCP module and all host launchers use the private Python interpreter directly. Registration, selected attachment import, secure URL login and retained-run recovery have MCP tools. Application reviews every diff page through human form elicitation and stops without a supporting client; there is no CLI or Hook approval bypass. Builder state and generated workflow interfaces are retained. Commercialization is a document-only proposal, not shipped payment or remote-hosting code. Current migration acceptance is recorded separately in `mcp-only-acceptance.md`; the following 0.2.0 trials are historical.

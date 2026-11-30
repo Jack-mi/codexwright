@@ -10,7 +10,7 @@ Bring a goal, a diagram, a failing trace, or an existing implementation. codexwr
 
 Use it inside **Codex, Claude Code, or OpenCode**, or through an MCP client in your automation. Start from nothing, improve a working system, or rebuild a workflow from another framework. You do not have to start over just to ask for help.
 
-codexwright is a workflow engineering assistant, delivered through **Skill guidance + a local MCP service**. There is no builder CLI or lifecycle Hook. It helps you create or change your own workflow; it does not require a fixed Agent team or a new coding environment.
+codexwright is a workflow engineering assistant, delivered through **Skill guidance + a local MCP service**. Builder lifecycle operations have no CLI or Hook; a setup-only `codexwright setup|update|info|review` command installs the Skill and serves local human review. It helps you create or change your own workflow; it does not require a fixed Agent team or a new coding environment.
 
 `0.5.0` · Codex SDK/runtime `0.167.0` · [Rename and migration](docs/codexwright-migration.md) · [0.4.1 historical feedback](docs/mcp-0.4.1-feedback.md)
 
@@ -96,7 +96,7 @@ Your Codex / Claude Code / OpenCode / MCP client
                  Codex SDK
 ```
 
-- **Builder:** one shared construction service exposed through stdio MCP, with thin Skill/host adapters. Skills guide discovery and invocation, not implementation. The builder has no terminal operation commands.
+- **Builder:** one shared construction service exposed through stdio MCP, with thin Skill/host adapters. Skills guide discovery and invocation, not implementation. The setup/review CLI installs the Skill and serves human review; it has no builder operation commands.
 - **Generated workflow:** a standalone Codex SDK package with library, `mas` CLI, and task-level MCP entrypoints. It does not import codexwright at runtime.
 - **CLI entrypoint:** `run_workflow.py` is the generated workflow's runtime entrypoint; `mas` invokes the same `main()` implementation. It is not the builder's construction script.
 - **Optional target delivery:** plugins, HTTP endpoints, and resident workers can be requested. They are not default scaffold outputs or prebuilt hosting products in this release.
@@ -117,6 +117,24 @@ codex plugin add codexwright@codexwright-local
 ```
 
 The current implementation requires Python 3.10+. The bootstrap installs the builder into `~/.local/share/codexwright/venv`, using `uv` when available or standard `venv`/`pip`. It does not install dependencies into your target project. For a custom location, pass `--environment` and use the private interpreter printed by the installer. Installation scripts remain; the earlier operation executables have been removed.
+
+### Install The Skill
+
+The `codexwright` console command only installs and inspects the Skill; builder operations stay MCP-only. From a source checkout:
+
+```sh
+python3 -m pip install -e .
+codexwright setup          # detected hosts, user scope
+codexwright setup --host codex --scope project --project .
+codexwright update         # force-refresh previously installed hosts
+codexwright info           # version, paths, and per-host status
+```
+
+Once a release is published, the same setup can be run without a checkout:
+
+```sh
+uvx --from codexwright codexwright setup
+```
 
 In your coding-agent chat, ask the codexwright Skill to check `codexwright_preflight`, register your chosen project and prepare a proposal. If authentication is missing, `codexwright_login` opens a user-only URL elicitation flow; the user signs in outside model context. `device=true` uses a device-code flow displayed only to the user. A client without URL elicitation cannot start an approved login. Existing selected Codex provider configuration/auth can be imported into a private runtime; codexwright never copies your entire `.codex` directory or asks for credentials in a prompt. Model availability depends on your account.
 
@@ -146,6 +164,16 @@ codexwright_verify({"workspace_id": "ws_RETURNED_ID", "session_id": "ses_RETURNE
 **`invoke` prepares changes; only `apply` writes target files.** Review every page using the returned `next_offset`. Application presents all diff pages through MCP form elicitation and requires final human approval, bound to the exact proposal hash, revision and workspace snapshot. The agent cannot approve for the user. Missing approval support stops application without changing target files; no CLI or Hook bypass exists.
 
 Offline checks run before approval. The approved candidate must pass its live checks and any required independent review before application. The applied files are checked again. Failed gates retain the candidate and evidence instead of claiming completion.
+
+### Local Human Review
+
+MCP form elicitation is the default approval channel. When the host cannot present a form, the user can run the review dashboard in their own terminal:
+
+```sh
+codexwright review
+```
+
+It prints a tokenized `127.0.0.1` URL, shows every diff page in order, and opens a native OS confirmation dialog on approval (macOS `osascript`, Linux `zenity`/`kdialog`; other platforms fail closed). The agent must not launch this server or read its token. After approval, call `codexwright_apply` with the same idempotency key; the stored approval is single-use and bound to the exact proposal hash, spec revision and workspace snapshot.
 
 ### Continue Anywhere In The Lifecycle
 
@@ -396,13 +424,13 @@ and [the evidence manifest](docs/acceptance-evidence/mcp-0.4-manifest.json).
 | Builder state | Private state outside the target, default `~/.local/share/codexwright` or `CODEXWRIGHT_HOME` |
 | Public evidence | Redacted command/results, hashes, and scoped trials; no credentials, provider config, or raw reasoning |
 
-`completed` is distinct from verification `passed`. `approval_required`, `pending_live`, `partial`, `failed`, `blocked`, and `outcome_unknown` remain visible in structured MCP results. No builder operation exit-code interface is installed.
+`completed` is distinct from verification `passed`. `approval_required`, `pending_live`, `partial`, `failed`, `blocked`, and `outcome_unknown` remain visible in structured MCP results. No builder operation exit-code interface is installed; the only console entrypoint is the setup/review installer.
 
 macOS is the commissioned local runtime platform, within the scope described above. Linux bubblewrap support exists but end-to-end Linux commissioning is unverified; Windows verification fails closed. Remote HTTPS model checks use a request-scoped pinned CONNECT relay, but actual remote-model end-to-end remains unverified in the tested routed environment. Successful model turns do not resolve an account preflight timeout: `codexwright_preflight` can truthfully report `account_unverified` even when a separate task works.
 
 Generation is stochastic and budgeted. Local tests, a tiny holdout, and captured migration contracts do not establish production reliability or original-runtime parity when the old framework could not be executed. External/destructive tools, multi-user hosting, automatic deployment, remote HTTP hosting, and resident workers are not enabled products in this release. State retention is manual.
 
-The source is intended for public development. **No license has been selected yet**; do not assume a permissive open-source license, a PyPI release, or a published host marketplace package.
+The source is intended for public development and is released under the **Apache-2.0** license (see `LICENSE`). A PyPI release and a published host marketplace package are not yet provided.
 
 ## Commercialization Is A Plan, Not A Deployment
 

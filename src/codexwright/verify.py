@@ -286,6 +286,13 @@ def _execute_check(check, root, output, *, runtime_home=None, model_ports=None, 
             record["exit_code"] = process.returncode
             if not record.get("error"):
                 record["status"] = "passed" if process.returncode == 0 else "failed"
+                if check.kind == "pytest" and process.returncode in {4, 5}:
+                    code, message = (
+                        ("pytest_usage_error", "pytest could not collect the requested test target")
+                        if process.returncode == 4
+                        else ("no_tests_collected", "pytest collected zero tests; the edit did not add a discoverable test")
+                    )
+                    record["error"] = {"code": code, "message": message, "details": {"check_id": check.id, "target": check.target}}
             if record["status"] == "passed" and check.expected is not None:
                 if isinstance(check.expected, str):
                     if check.expected not in record.get("output", ""):

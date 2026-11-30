@@ -21,7 +21,7 @@ def capabilities(ctx, allow_apply):
     except (ValueError, AttributeError):
         mode = lambda _name: None
         has_progress = None
-    return {"apply_exposed": allow_apply, "form_elicitation": mode("form"), "url_elicitation": mode("url"), "progress": has_progress, "request_progress_token": has_progress, "progress_notifications": True, "status_polling": True, "event_replay": True, "protocol_version": ctx.protocol_version, "human_approval_verified": False}
+    return {"apply_exposed": allow_apply, "form_elicitation": mode("form"), "url_elicitation": mode("url"), "local_review": True, "progress": has_progress, "request_progress_token": has_progress, "progress_notifications": True, "status_polling": True, "event_replay": True, "protocol_version": ctx.protocol_version, "human_approval_verified": False}
 
 
 def modern(ctx):
@@ -142,10 +142,16 @@ class LoginInteraction:
 
 async def apply(service, request, ctx, form, *, review_owner=None):
     record = service.public_apply(request.model_dump(), review_owner=review_owner)
-    cached = service.public_apply_result(record)
-    if cached:
-        return cached
+    if record["phase"] != "approved":
+        cached = service.public_apply_result(record)
+        if cached:
+            return cached
     try:
+        if record["phase"] == "approved":
+            # A local human review already granted native consent; execute once, never re-prompt.
+            return await service.apply(service.approved_request(record), admitted_run_id=record["run_id"])
+        if record["phase"] == "finished":
+            return service.public_apply_result(record)
         if capabilities(ctx, True)["form_elicitation"] is False:
             raise CodexwrightError("approval_channel_unavailable", "Client has no supported human form confirmation; target unchanged")
         while True:

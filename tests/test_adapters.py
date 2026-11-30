@@ -43,15 +43,23 @@ def test_adapters_have_no_other_runtime():
         assert "fallback" in body
 
 
-def test_builder_has_no_cli_or_hooks():
+def test_builder_has_no_lifecycle_cli_or_hooks():
     try:
         import tomllib
     except ImportError:
         import tomli as tomllib
+    from codexwright import cli
+
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert metadata["project"]["name"] == "codexwright"
-    assert not metadata["project"].get("scripts")
-    assert not (ROOT / "src/codexwright/cli.py").exists()
+    assert metadata["project"]["scripts"] == {"codexwright": "codexwright.cli:main"}
+    parser = cli._build_parser()
+    commands = next(action for action in parser._actions if action.dest == "command").choices
+    assert set(commands) == {"setup", "update", "review", "info"}
+    for name in ("build", "edit", "apply", "verify"):
+        assert not hasattr(cli, name)
     assert not (ROOT / "adapters/codex/hooks").exists()
     for path in (ROOT / "src/codexwright").glob("*.py"):
+        if path.name == "cli.py":
+            continue
         assert "codexwright.cli" not in path.read_text()

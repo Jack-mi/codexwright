@@ -572,11 +572,21 @@ class BuildService:
     def public_apply_result(self, record):
         if record["phase"] == "reviewing":
             return None
+        if record["phase"] == "approved":
+            proposal = self.store.read("proposals", record["proposal_id"])
+            session = self.store.read("sessions", proposal["session_id"])
+            return operation_result("apply", record["run_id"], session, status="approval_required", summary="Local review approved this proposal; call codexwright_apply with the same idempotency key", proposal_id=proposal["id"], next_safe_action="Call codexwright_apply with the recorded idempotency key")
         run = self.status(run_id=record["run_id"])
         if run.get("result"):
             return run["result"]
         running = self.store.owner(run["workspace_id"]) == run["id"]
         return operation_result("apply", run["id"], {"id": run["session_id"], "workspace_id": run["workspace_id"]}, status="running" if running else "outcome_unknown", summary="This request was admitted; no actions will be replayed", next_safe_action="Read original run; recover only after ownership ends")
+
+    def approved_request(self, record):
+        """Build the exact apply request a completed local review approved."""
+        if record.get("phase") != "approved" or not record.get("approved"):
+            raise CodexwrightError("approval_invalid", "Local review has not approved this request")
+        return {**record["approved"], "idempotency_key": record["key"]}
 
     def review_page(self, record):
         proposal = self.store.read("proposals", record["proposal_id"])
@@ -730,7 +740,7 @@ class BuildService:
             run_id = admitted_run_id or self.run_start("apply", session, proposal_id=proposal["id"], before_snapshot=request.expected_workspace_snapshot)
             if admitted_run_id:
                 record = self.store.read("runs", run_id)
-                if record["workspace_id"] != request.workspace_id or record.get("proposal_id") != proposal["id"] or record["status"] != "running" or record.get("result"):
+                if record["workspace_id"] != request.workspace_id or record.get("proposal_id") != proposal["id"] or record["status"] not in {"running", "approval_required"} or record.get("result"):
                     raise CodexwrightError("invalid_admission", "Apply admission does not match this proposal")
                 self.store.write("runs", run_id, {**record, "status": "running"})
                 self.store.mark_owner(request.workspace_id, run_id)
