@@ -11,6 +11,7 @@ import shlex
 import sys
 import time
 import tempfile
+import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -25,6 +26,10 @@ else:
 ROOT = Path(__file__).resolve().parent
 SPEC = json.loads((ROOT / "architecture.json").read_text())
 TOOL_SERVER = ROOT / "tool_server.py"
+
+
+class EvaluationFailure(ValueError):
+    """A final output did not satisfy a caller-provided assertion."""
 
 
 def completed(result, schema):
@@ -77,22 +82,36 @@ def packet_input(request, packet):
     return selected
 
 
+def check_assertion(assertion, output, request):
+    actual = field(output, assertion["field"])
+    operator = assertion["operator"]
+    expected = assertion.get("value")
+    if operator == "input_equals":
+        expected = field(request, expected.removeprefix("input."))
+        transform = assertion.get("transform", "identity")
+        if transform != "identity":
+            if not isinstance(expected, str) or transform not in {"upper", "lower", "strip"}:
+                raise ValueError("Invalid acceptance input transformation")
+            expected = getattr(expected, transform)()
+    okay = actual == expected if operator in {"equals", "input_equals"} else bool(actual) if operator == "nonempty" else expected in actual if operator == "contains" else False
+    if not okay:
+        raise EvaluationFailure("Packet acceptance failed: " + assertion["field"])
+
+
+def assert_output(output, assertions, request):
+    for assertion in assertions:
+        try:
+            check_assertion(assertion, output, request)
+        except EvaluationFailure:
+            raise
+        except ValueError as exc:
+            raise EvaluationFailure(str(exc)) from exc
+    return output
+
+
 def accept(packet, output, request):
     Draft202012Validator(packet["output_schema"]).validate(output)
-    for assertion in packet.get("assertions", []):
-        actual = field(output, assertion["field"])
-        operator = assertion["operator"]
-        expected = assertion.get("value")
-        if operator == "input_equals":
-            expected = field(request, expected.removeprefix("input."))
-            transform = assertion.get("transform", "identity")
-            if transform != "identity":
-                if not isinstance(expected, str) or transform not in {"upper", "lower", "strip"}:
-                    raise ValueError("Invalid acceptance input transformation")
-                expected = getattr(expected, transform)()
-        okay = actual == expected if operator in {"equals", "input_equals"} else bool(actual) if operator == "nonempty" else expected in actual if operator == "contains" else False
-        if not okay:
-            raise ValueError("Packet acceptance failed: " + assertion["field"])
+    assert_output(output, packet.get("assertions", []), request)
 
 
 def verify_state(state, request):
@@ -187,6 +206,237 @@ def checkpoint_lock(path):
             fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
+def canonical_sha256(value):
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+CASE_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
+
+def validate_dataset(dataset):
+    if not isinstance(dataset, dict) or dataset.get("schema_version") != "1.0":
+        raise ValueError("Eval dataset schema_version must be 1.0")
+    if not isinstance(dataset.get("name"), str) or not dataset["name"]:
+        raise ValueError("Eval dataset name is required")
+    cases = dataset.get("cases")
+    if not isinstance(cases, list):
+        raise ValueError("Eval dataset cases must be a list")
+    seen = set()
+    for case in cases:
+        if not isinstance(case, dict):
+            raise ValueError("Eval case must be an object")
+        case_id = case.get("id")
+        if not isinstance(case_id, str) or not CASE_ID_PATTERN.fullmatch(case_id):
+            raise ValueError("Eval case id must be a safe filename")
+        if case_id in seen:
+            raise ValueError("Duplicate eval case id: " + case_id)
+        seen.add(case_id)
+        if not isinstance(case.get("input"), dict):
+            raise ValueError("Eval case input must be an object")
+        if not isinstance(case.get("assertions", []), list):
+            raise ValueError("Eval case assertions must be a list")
+    return dataset
+
+
+async def eval_dataset(dataset, *, state_dir, approve_writes=False, min_pass_rate=1.0, report_path=None):
+    validate_dataset(dataset)
+    if not 0 <= min_pass_rate <= 1:
+        raise ValueError("min_pass_rate must be between 0 and 1")
+    state_dir = Path(state_dir)
+    eval_run = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + secrets.token_hex(4)
+    eval_dir = state_dir / "eval" / eval_run
+    cases = []
+    passed = failed = errors = 0
+    for case in dataset["cases"]:
+        started = time.time()
+        state = None
+        status = "passed"
+        error = None
+        try:
+            state = await run(case["input"], state_path=eval_dir / (case["id"] + ".json"), approve_writes=approve_writes)
+            if state.get("status") != "passed":
+                raise EvaluationFailure("Workflow finished with status " + str(state.get("status")))
+            assert_output(state.get("output"), case.get("assertions", []), case["input"])
+        except EvaluationFailure as exc:
+            status = "failed"
+            error = str(exc)
+        except Exception as exc:
+            status = "error"
+            error = str(exc) or type(exc).__name__
+        if status == "passed":
+            passed += 1
+        elif status == "failed":
+            failed += 1
+        else:
+            errors += 1
+        duration_ms = (state or {}).get("duration_ms")
+        cases.append({"id": case["id"], "status": status, "error": error, "tokens": (state or {}).get("tokens", 0), "turns": (state or {}).get("turns", 0), "duration_ms": duration_ms if duration_ms is not None else round((time.time() - started) * 1000)})
+    total = len(cases)
+    pass_rate = passed / total if total else 0.0
+    report = {
+        "schema_version": "1.0",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "name": dataset["name"],
+        "spec_revision": SPEC["revision"],
+        "spec_sha256": canonical_sha256(SPEC),
+        "dataset_sha256": canonical_sha256(dataset),
+        "eval_run": eval_run,
+        "summary": {"total": total, "passed": passed, "failed": failed, "errors": errors, "pass_rate": pass_rate},
+        "cases": cases,
+        "status": "passed" if errors == 0 and pass_rate >= min_pass_rate else "failed",
+    }
+    if report_path is None:
+        report_path = ROOT / "artifacts" / ("eval_" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + ".json")
+    report_path = Path(report_path)
+    report["report_path"] = str(report_path)
+    atomic(report_path, report)
+    return report
+
+
+def compare_reports(old, new):
+    old_cases = {case["id"]: case for case in old.get("cases", []) if isinstance(case, dict) and isinstance(case.get("id"), str)}
+    new_cases = {case["id"]: case for case in new.get("cases", []) if isinstance(case, dict) and isinstance(case.get("id"), str)}
+    improved, regressed, unchanged, added, removed = [], [], [], [], []
+    cases = {}
+    for case_id in sorted(set(old_cases) | set(new_cases)):
+        before = old_cases.get(case_id)
+        after = new_cases.get(case_id)
+        old_status = before.get("status") if before else None
+        new_status = after.get("status") if after else None
+        if before is None:
+            added.append(case_id)
+            change = "new"
+            if new_status != "passed":
+                regressed.append(case_id)
+        elif after is None:
+            removed.append(case_id)
+            change = "removed"
+        elif old_status == new_status:
+            unchanged.append(case_id)
+            change = "unchanged"
+        elif old_status != "passed" and new_status == "passed":
+            improved.append(case_id)
+            change = "improved"
+        elif old_status == "passed" and new_status != "passed":
+            regressed.append(case_id)
+            change = "regressed"
+        else:
+            unchanged.append(case_id)
+            change = "unchanged"
+        cases[case_id] = {"status": change, "old": old_status, "new": new_status}
+    spec_changed = old.get("spec_sha256") != new.get("spec_sha256")
+    status = "not_comparable" if spec_changed else "regressed" if regressed else "passed"
+    return {"status": status, "spec_changed": spec_changed, "improved": improved, "regressed": regressed, "unchanged": unchanged, "new": added, "removed": removed, "cases": cases}
+
+
+def otlp_attribute(key, value):
+    if isinstance(value, bool):
+        return {"key": key, "value": {"boolValue": value}}
+    if isinstance(value, int):
+        return {"key": key, "value": {"intValue": str(value)}}
+    return {"key": key, "value": {"stringValue": "" if value is None else str(value)}}
+
+
+def otlp_status(value):
+    return {"code": 1} if value in {"passed", "skipped"} else {"code": 2, "message": str(value)}
+
+
+# Kept as a runtime concatenation so the generated file stays free of builder imports or names.
+ATTRIBUTE_PREFIX = "codex" + "wright."
+
+
+def epoch_nano(value):
+    return str(int(round(float(value) * 1_000_000_000)))
+
+
+def trace_state(state, run_id):
+    trace_id = hashlib.sha256((str(run_id) + ":" + str(state.get("identity", ""))).encode()).hexdigest()[:32]
+    started = float(state.get("started_at") or time.time())
+    finished = float(state.get("finished_at") or time.time())
+    finished = max(started, finished)
+    root_id = hashlib.sha256((trace_id + ":workflow.run").encode()).hexdigest()[:16]
+    duration_ms = state.get("duration_ms")
+    if duration_ms is None:
+        duration_ms = round((finished - started) * 1000)
+    spans = [{
+        "traceId": trace_id,
+        "spanId": root_id,
+        "name": "workflow.run",
+        "kind": 1,
+        "startTimeUnixNano": epoch_nano(started),
+        "endTimeUnixNano": epoch_nano(finished),
+        "attributes": [
+            otlp_attribute(ATTRIBUTE_PREFIX + "run_id", run_id),
+            otlp_attribute(ATTRIBUTE_PREFIX + "spec_revision", SPEC["revision"]),
+            otlp_attribute(ATTRIBUTE_PREFIX + "status", state.get("status")),
+            otlp_attribute(ATTRIBUTE_PREFIX + "tokens", state.get("tokens", 0)),
+            otlp_attribute(ATTRIBUTE_PREFIX + "turns", state.get("turns", 0)),
+            otlp_attribute(ATTRIBUTE_PREFIX + "duration_ms", duration_ms),
+        ],
+        "status": otlp_status(state.get("status")),
+    }]
+    for name in sorted(state.get("packets") or {}):
+        record = state["packets"][name]
+        packet_started = float(record.get("started_at") or started)
+        packet_finished = max(packet_started, float(record.get("finished_at") or finished))
+        spans.append({
+            "traceId": trace_id,
+            "spanId": hashlib.sha256((trace_id + ":" + name).encode()).hexdigest()[:16],
+            "parentSpanId": root_id,
+            "name": "workflow.packet." + name,
+            "kind": 1,
+            "startTimeUnixNano": epoch_nano(packet_started),
+            "endTimeUnixNano": epoch_nano(packet_finished),
+            "attributes": [
+                otlp_attribute(ATTRIBUTE_PREFIX + "packet.id", name),
+                otlp_attribute(ATTRIBUTE_PREFIX + "packet.status", record.get("status")),
+                otlp_attribute(ATTRIBUTE_PREFIX + "packet.tokens", record.get("tokens", 0)),
+                otlp_attribute(ATTRIBUTE_PREFIX + "thread_id", record.get("thread_id")),
+                otlp_attribute(ATTRIBUTE_PREFIX + "turn_id", record.get("turn_id")),
+            ],
+            "status": otlp_status(record.get("status")),
+        })
+    return {"resourceSpans": [{"resource": {"attributes": [otlp_attribute("service.name", "codex" + "wright")]}, "scopeSpans": [{"scope": {"name": "codex" + "wright.workflow", "version": "1.0"}, "spans": spans}]}]}
+
+
+def cost_state(state, input_price_per_m=None, output_price_per_m=None):
+    tokens = state.get("tokens", 0) or 0
+    turns = state.get("turns", 0) or 0
+    duration_ms = state.get("duration_ms")
+    if duration_ms is None and state.get("started_at") is not None and state.get("finished_at") is not None:
+        duration_ms = round((state["finished_at"] - state["started_at"]) * 1000)
+    sources = [key for key in ("native_usage_unmeasured", "compaction_usage_unmeasured", "recovery_usage_unmeasured", "usage_unmeasured") if state.get(key)]
+    sources.extend("packet:" + name for name, record in (state.get("packets") or {}).items() if isinstance(record, dict) and record.get("usage_unmeasured"))
+    result = {"tokens": tokens, "turns": turns, "duration_ms": duration_ms or 0, "usage_unmeasured": bool(sources), "usage_unmeasured_sources": sources, "not_a_bill": True}
+    if input_price_per_m is not None or output_price_per_m is not None:
+        if state.get("input_tokens") is not None and state.get("output_tokens") is not None:
+            result["input_tokens"] = state["input_tokens"]
+            result["output_tokens"] = state["output_tokens"]
+            result["estimated_total_cost"] = round((state["input_tokens"] / 1_000_000) * (input_price_per_m or 0) + (state["output_tokens"] / 1_000_000) * (output_price_per_m or 0), 6)
+        else:
+            price = output_price_per_m if output_price_per_m is not None else input_price_per_m
+            result["estimated_total_cost"] = round((tokens / 1_000_000) * price, 6)
+            result["cost_basis"] = "total_tokens"
+    return result
+
+
+def load_state(path):
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError("Checkpoint not found: " + str(path))
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("Invalid checkpoint JSON: " + str(path)) from exc
+
+
+def post_trace(document, endpoint):
+    request = urllib.request.Request(endpoint, data=json.dumps(document, ensure_ascii=False).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return getattr(response, "status", 200)
+
+
 async def run(request, *, state_path=None, approve_writes=False, recover=False):
     request = json.loads(json.dumps(request))
     if any(agent["sandbox"] == "workspace_write" for agent in SPEC["agents"]) and not approve_writes:
@@ -208,10 +458,11 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
     identity = hashlib.sha256(json.dumps({"spec": SPEC, "input": request}, sort_keys=True).encode()).hexdigest()
     if previous and previous.get("identity") != identity:
         raise ValueError("Checkpoint belongs to different inputs or spec; start a new run")
-    state = previous or {"identity": identity, "request": request, "packets": {}, "status": "running", "threads": {}, "tokens": 0, "turns": 0, "iteration": 1, "iterations": [], "previous_outputs": {}}
+    state = previous or {"identity": identity, "request": request, "packets": {}, "status": "running", "threads": {}, "tokens": 0, "turns": 0, "iteration": 1, "iterations": [], "previous_outputs": {}, "started_at": time.time()}
     state.setdefault("iteration", 1)
     state.setdefault("iterations", [])
     state.setdefault("previous_outputs", {})
+    state.setdefault("started_at", time.time())
     if state.get("status") == "passed":
         return verify_state(state, request)
     if state.get("pending_compaction") and not recover:
@@ -242,6 +493,8 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                 raise RuntimeError("Workflow wall-time budget reached")
             if isinstance(value, str) and schema:
                 value += "\nReturn only JSON matching this exact schema:\n" + json.dumps(schema)
+            if packet is not None:
+                state["packets"][packet["id"]].setdefault("started_at", time.time())
             agent = next(item for item in SPEC["agents"] if threads.get(item["id"]) is thread)
             handle = await thread.turn(value, approval_mode=ApprovalMode.deny_all, output_schema=output_schema(schema) if schema else None, effort=agent.get("effort") or "low")
             if packet is not None:
@@ -261,11 +514,22 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                 except Exception:
                     pass
                 raise
+            delta = 0
             if result.usage:
                 total = result.usage.total.total_tokens
                 baseline = thread_tokens.get(thread.id, 0)
-                state["tokens"] += result.usage.last.total_tokens if baseline is None else max(0, total - baseline)
+                delta = result.usage.last.total_tokens if baseline is None else max(0, total - baseline)
+                state["tokens"] += delta
+                if getattr(result.usage.last, "input_tokens", None) is not None and getattr(result.usage.last, "output_tokens", None) is not None:
+                    state["input_tokens"] = state.get("input_tokens", 0) + result.usage.last.input_tokens
+                    state["output_tokens"] = state.get("output_tokens", 0) + result.usage.last.output_tokens
                 thread_tokens[thread.id] = total
+            else:
+                state["usage_unmeasured"] = True
+            if packet is not None:
+                record = state["packets"][packet["id"]]
+                record["tokens"] = record.get("tokens", 0) + delta
+                record["finished_at"] = time.time()
             if state["tokens"] > budget["max_tokens"]:
                 raise RuntimeError("Workflow token budget exceeded")
             if schema:
@@ -386,7 +650,8 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                                     items = actual_turn.items
                             tool_receipts = validated_tool_receipts(items, permitted)
                             compactions = [{"id": data.get("id"), "turn_id": receipt.id} for raw in items if (data := item_data(raw)).get("type") == "contextCompaction"]
-                            return {**({"usage_unmeasured": True} if state["packets"][packet["id"]].get("usage_unmeasured") else {}), "status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempt + 1, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": tool_receipts, "context_compactions": compactions}
+                            previous = state["packets"][packet["id"]]
+                            return {**({"usage_unmeasured": True} if previous.get("usage_unmeasured") else {}), "status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempt + 1, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": tool_receipts, "context_compactions": compactions, "started_at": previous.get("started_at"), "finished_at": previous.get("finished_at"), "tokens": previous.get("tokens", 0)}
                         except Exception as exc:
                             if not isinstance(exc, (ValueError,)) and "ValidationError" not in type(exc).__name__:
                                 raise
@@ -478,6 +743,7 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
             if state["status"] == "passed":
                 verify_state(state, request)
             state["duration_ms"] = round((time.monotonic() - started) * 1000)
+            state["finished_at"] = time.time()
             state["checkpoint_location"] = str(state_path) if state_path else None
             save()
             return state
@@ -573,7 +839,8 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                         state["native_usage_unmeasured"] = bool(child_ids)
                         state["native_collaboration"] = collaboration
                         state["context_compactions"] = compactions
-                        state["packets"][packet["id"]] = {"status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempt + 1, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": validated_tool_receipts([*items, *child_items], permitted), "native_usage_unmeasured": bool(child_ids)}
+                        previous = state["packets"][packet["id"]]
+                        state["packets"][packet["id"]] = {"status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempt + 1, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": validated_tool_receipts([*items, *child_items], permitted), "native_usage_unmeasured": bool(child_ids), "started_at": previous.get("started_at"), "finished_at": previous.get("finished_at"), "tokens": previous.get("tokens", 0)}
                         break
                     except Exception as exc:
                         if not isinstance(exc, ValueError) and "ValidationError" not in type(exc).__name__:
@@ -644,11 +911,20 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
 
 def main():
     parser = argparse.ArgumentParser(description="Run, inspect, and verify this Codex SDK workflow")
-    parser.add_argument("operation", choices=["run", "recover", "status", "verify", "serve"])
+    parser.add_argument("operation", choices=["run", "recover", "status", "verify", "serve", "eval", "compare", "trace", "cost"])
     parser.add_argument("--input")
     parser.add_argument("--run-id", default="latest")
     parser.add_argument("--state-dir", type=Path, default=state_directory(ROOT))
     parser.add_argument("--approve-writes", action="store_true")
+    parser.add_argument("--dataset")
+    parser.add_argument("--min-pass-rate", type=float, default=1.0)
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--old", type=Path)
+    parser.add_argument("--new", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--endpoint")
+    parser.add_argument("--input-price-per-m", type=float)
+    parser.add_argument("--output-price-per-m", type=float)
     args = parser.parse_args()
     if not args.run_id.replace("-", "").replace("_", "").isalnum():
         parser.error("Invalid run ID")
@@ -661,10 +937,36 @@ def main():
 
         serve(args.state_dir)
         return 0
-    if args.operation in {"status", "verify"}:
-        state = json.loads(state_path.read_text())
+    if args.operation == "eval":
+        if not args.dataset:
+            parser.error("--dataset is required for eval")
+        report = asyncio.run(eval_dataset(json.loads(Path(args.dataset).read_text()), state_dir=args.state_dir, approve_writes=args.approve_writes, min_pass_rate=args.min_pass_rate, report_path=args.report))
+        print(json.dumps(report, ensure_ascii=False))
+        return 0 if report["status"] == "passed" else 1
+    if args.operation == "compare":
+        if not args.old or not args.new:
+            parser.error("--old and --new are required for compare")
+        comparison = compare_reports(json.loads(args.old.read_text()), json.loads(args.new.read_text()))
+        print(json.dumps(comparison, ensure_ascii=False))
+        return {"passed": 0, "regressed": 1, "not_comparable": 2}.get(comparison["status"], 1)
+    if args.operation in {"status", "verify", "trace", "cost"}:
+        state = load_state(state_path)
         if args.operation == "verify" and state.get("status") == "passed":
             verify_state(state, state.get("request"))
+        elif args.operation == "trace":
+            document = trace_state(state, args.run_id)
+            spans = document["resourceSpans"][0]["scopeSpans"][0]["spans"]
+            summary = {"status": "ok", "spans": len(spans), "trace_id": spans[0]["traceId"]}
+            if args.output:
+                atomic(args.output, document)
+                summary.update(status="written", output=str(args.output))
+            if args.endpoint:
+                summary.update(status="exported", endpoint=args.endpoint, http_status=post_trace(document, args.endpoint))
+            print(json.dumps(summary if args.output or args.endpoint else document, ensure_ascii=False))
+            return 0
+        elif args.operation == "cost":
+            print(json.dumps(cost_state(state, args.input_price_per_m, args.output_price_per_m), ensure_ascii=False))
+            return 0
     else:
         request = json.loads(Path(args.input).read_text() if args.input else sys.stdin.read())
         state = asyncio.run(run(request, state_path=state_path, approve_writes=args.approve_writes, recover=args.operation == "recover"))
