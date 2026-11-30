@@ -86,7 +86,10 @@ The first P1 slice is implemented:
 
 Evidence: source suite passes 275 tests, one skipped test and six example
 subtests; the migration golden cases, host matrix, generated eval/compare/trace/
-cost, deploy scaffold and YAML validation pass locally. Not yet done: a real
+cost, deploy scaffold and YAML validation pass locally. A fresh wheel install
+passes the installed-wheel MCP/CLI check; a project generated from that wheel
+runs `healthcheck.py`, `--help`, `trace`, `cost` and `compare`, and its generated
+CI YAML parses. Not yet done: a real
 Docker build, the first GitHub Actions Linux/installed-wheel run, real host UI
 commissioning, LLM-as-judge/failure clustering, and live eval/trace runs against
 an authenticated model.
