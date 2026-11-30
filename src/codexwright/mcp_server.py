@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -14,6 +15,7 @@ from mcp.types import CallToolResult, InputRequiredResult, TextContent, ToolAnno
 from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__
+from . import telemetry
 from .contracts import Identifier, validate
 from .errors import CodexwrightError
 from .mcp_contracts import InvokeEnvelope, PageResult, PublicApplyRequest, PublicResult, ReadCategory, dump, summary
@@ -50,18 +52,31 @@ def failure(error, *, page=False):
 
 
 class CodexwrightServer(MCPServer):
+    telemetry_home = None
+
     async def call_tool(self, name, arguments, context=None):
+        started = time.monotonic()
+        outcome = "error"
+        result = None
         try:
             if name in {"codexwright_invoke", "codexwright_apply"}:
                 field, contract = ("envelope", InvokeEnvelope) if name == "codexwright_invoke" else ("request", PublicApplyRequest)
                 if not isinstance(arguments, dict) or set(arguments) != {field}:
                     raise CodexwrightError("invalid_input", "Use exactly the documented tool argument wrapper")
                 validate(contract, arguments[field])
-            return await super().call_tool(name, arguments, context)
+            result = await super().call_tool(name, arguments, context)
+            outcome = telemetry.status_of(result)
+            return result
         except CodexwrightError as exc:
-            return failure(exc, page=name == "codexwright_read")
+            result = failure(exc, page=name == "codexwright_read")
+            outcome = telemetry.status_of(result)
+            return result
         except (ToolError, ValidationError) as exc:
-            return failure(exc, page=name == "codexwright_read")
+            result = failure(exc, page=name == "codexwright_read")
+            outcome = telemetry.status_of(result)
+            return result
+        finally:
+            telemetry.record(self.telemetry_home, name, outcome, (time.monotonic() - started) * 1000, result=result)
 
 
 def server_for(service, *, allow_apply=False):
@@ -78,6 +93,7 @@ def server_for(service, *, allow_apply=False):
     server = CodexwrightServer("codexwright", version=__version__, lifespan=lifespan,
         instructions="Register the selected project and invoke with workspace_id, goal/materials and a stable idempotency_key. Reuse session_id for follow-up. Invoke never writes the target. Read all proposal diff pages before apply. Apply requires real human confirmation, never model approval. Reuse the exact key after a lost response; unknown results require status/recovery, not replay. Summary results provide references for full details. No builder CLI, hooks or host-model fallback.",
         cache_hints={"tools/list": CacheHint(300000, "private"), "resources/read": CacheHint(0, "private")})
+    server.telemetry_home = service.store.home
 
     async def validation_errors(ctx, call_next):
         try:
