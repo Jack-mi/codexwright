@@ -12,6 +12,11 @@ from types import SimpleNamespace
 
 import pytest
 
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
+
 from codexwright.contracts import ArchitectureSpec, CheckSpec, IntakeEnvelope
 from codexwright.target import scaffold
 from codexwright.templates.execution import bounded_output, isolated_sdk_home, state_directory
@@ -59,7 +64,6 @@ def test_isolated_sdk_config_excludes_global_mcp_and_project_trust(tmp_path, mon
     (source / "config.toml").write_text('model="fixture"\n[mcp_servers.unrelated]\ncommand="unrelated"\n[projects."/tmp/trusted"]\ntrust_level="trusted"\n')
     monkeypatch.setenv("CODEX_HOME", str(source))
     sdk = isolated_sdk_home(tmp_path / "state", tmp_path / "target")
-    import tomllib
     config = tomllib.loads((sdk / "config.toml").read_text())
     assert "mcp_servers" not in config
     assert config["projects"] == {str(tmp_path / "target"): {"trust_level": "untrusted"}}
@@ -280,7 +284,6 @@ def test_frozen_registry_smoke_uses_package_owned_runner(tmp_path, spec_dict):
 
 def test_generated_mcp_and_python310_dependencies_are_checked(tmp_path, spec_dict):
     from codexwright.verify import structure_check
-    import tomllib
     data = copy.deepcopy(spec_dict)
     data["runtime"] = {"source": "none", "target": "codex_sdk", "action": "new"}
     data["verification"]["checks"].append({"id": "live", "kind": "codex_smoke", "target": "run_workflow.py", "arguments": ["run"]})
