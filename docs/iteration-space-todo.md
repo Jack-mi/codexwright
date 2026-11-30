@@ -97,8 +97,9 @@ own landing plan, command and acceptance check.
        `mas eval`) exits non-zero, then remove it.
     3. Record image digest, healthcheck output and both CI outcomes in
        `docs/acceptance-evidence/`.
-    Blocker: no Docker daemon on this machine (`colima start` hung and was
-    stopped); may run on the Linux CI job instead of locally.
+    Local Docker is unavailable on this machine; the `generated-docker` CI job
+    runs `scripts/docker_check.py` on the first push, so the build is verified
+    there instead of locally.
 
 - [x] **Docs and migration**
   - [x] Static docs site with `llms.txt`.

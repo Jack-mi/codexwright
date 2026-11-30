@@ -31,3 +31,12 @@ jobs:
       - run: uv venv --python 3.13 /tmp/wheel-venv
       - run: uv pip install --python /tmp/wheel-venv/bin/python dist/*.whl pytest
       - run: /tmp/wheel-venv/bin/python scripts/installed_wheel_check.py
+
+  generated-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv --python 3.13
+      - run: uv pip install -e .
+      - run: .venv/bin/python scripts/docker_check.py

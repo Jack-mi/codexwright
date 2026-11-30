@@ -92,8 +92,9 @@ subtests; the migration golden cases, host matrix, generated eval/compare/trace/
 cost, deploy scaffold and YAML validation pass locally. A fresh wheel install
 passes the installed-wheel MCP/CLI check; a project generated from that wheel
 runs `healthcheck.py`, `--help`, `trace`, `cost` and `compare`, and its generated
-CI YAML parses. Not yet done: a real
-Docker build, the first GitHub Actions Linux/installed-wheel run, real host UI
+CI YAML parses. A `generated-docker` CI job now builds and runs a scaffolded
+image via `scripts/docker_check.py`. Not yet done: that job's first real run,
+the first GitHub Actions Linux/installed-wheel run, real host UI
 commissioning, a built-in LLM judge (failure clustering is now `mas analyze`;
 a judge is a custom metric), and live eval/trace runs against an authenticated
 model.
@@ -124,7 +125,7 @@ The P2 ecosystem slice is implemented:
 - A capability recipe catalog plus docs for extensions, telemetry, release and
   host commissioning, linked from `docs/index.md`, `llms.txt` and the README.
 
-Evidence: the full suite passes 331 tests, one skipped test and six example
+Evidence: the full suite passes 333 tests, one skipped test and six example
 subtests. Targeted suites cover skills/CLI/adapters (19), extensions/eval/
 workflow (40), telemetry (14) and the host matrix (3).
 `scripts/installed_wheel_check.py` passes with all five packaged Skills and ten
