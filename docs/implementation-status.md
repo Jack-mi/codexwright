@@ -84,7 +84,7 @@ The first P1 slice is implemented:
   protocol; a Linux/macOS CI workflow and an installed-wheel check script were
   added.
 
-Evidence: source suite passes 275 tests, one skipped test and six example
+Evidence: source suite passes 276 tests, one skipped test and six example
 subtests; the migration golden cases, host matrix, generated eval/compare/trace/
 cost, deploy scaffold and YAML validation pass locally. A fresh wheel install
 passes the installed-wheel MCP/CLI check; a project generated from that wheel

@@ -61,3 +61,14 @@ def test_llms_txt_relative_links_exist():
         target = link.split("#", 1)[0]
         assert target, link
         assert (ROOT / target).exists(), link
+
+
+def test_docs_relative_links_exist():
+    paths = [ROOT / "docs" / "index.md", *sorted((ROOT / "docs" / "migrations").glob("*.md"))]
+    for path in paths:
+        for link in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
+            if link.startswith("#") or re.match(r"^[a-z][a-z0-9+.-]*://", link, flags=re.IGNORECASE):
+                continue
+            target = link.split("#", 1)[0]
+            assert target, (path, link)
+            assert (path.parent / target).exists(), (path, link)
