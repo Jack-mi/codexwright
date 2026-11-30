@@ -29,17 +29,18 @@ _PROJECT_CONFIG_DIRS = {
     "opencode": Path(".opencode"),
 }
 
-_SKILL_PARTS = ("skills", "codexwright", "SKILL.md")
 _STATUS_ORDER = ("installed", "updated", "unchanged", "skipped",
                  "would install", "would update")
 
 
-def _packaged_skill() -> Path:
-    return Path(__file__).resolve().parent / "skill" / "SKILL.md"
+def _packaged_skills() -> dict[str, Path]:
+    root = Path(__file__).resolve().parent / "skill"
+    return {path.parent.name: path for path in sorted(root.glob("*/SKILL.md"))}
 
 
-def _read_packaged_skill() -> str:
-    return _packaged_skill().read_text(encoding="utf-8")
+def _read_packaged_skills() -> dict[str, str]:
+    return {name: path.read_text(encoding="utf-8")
+            for name, path in _packaged_skills().items()}
 
 
 def _skill_version(text: str) -> str:
@@ -53,8 +54,8 @@ def _config_dir(host: str, scope: str, project: str | None) -> Path:
     return Path.home() / _USER_CONFIG_DIRS[host]
 
 
-def _target_path(host: str, scope: str, project: str | None) -> Path:
-    return _config_dir(host, scope, project).joinpath(*_SKILL_PARTS)
+def _target_path(host: str, scope: str, project: str | None, name: str) -> Path:
+    return _config_dir(host, scope, project).joinpath("skills", name, "SKILL.md")
 
 
 def _detected_hosts(scope: str, project: str | None) -> list[str]:
@@ -160,8 +161,10 @@ def _run(args, *, force: bool) -> int:
     project = _validated_project(args)
     if project == "":
         return 2
+    skills = _read_packaged_skills()
     if force and not args.hosts:
-        installed = [h for h in HOSTS if _target_path(h, args.scope, project).exists()]
+        installed = [h for h in HOSTS
+                     if any(_target_path(h, args.scope, project, n).exists() for n in skills)]
         hosts = installed or _detected_hosts(args.scope, project)
     else:
         hosts = _resolve_hosts(args.hosts, args.scope, project)
@@ -169,13 +172,13 @@ def _run(args, *, force: bool) -> int:
         print("No host configuration directories detected. "
               "Use --host codex|claude|opencode|all to force installation.")
         return 0
-    content = _read_packaged_skill()
     results = [
         (host,) + _install_one(
-            _target_path(host, args.scope, project), content,
+            _target_path(host, args.scope, project, name), content,
             force=force, dry_run=args.dry_run,
         )
         for host in hosts
+        for name, content in skills.items()
     ]
     flat = [(status, label) for _, status, label in results]
     _print_results("update" if force else "setup", args.scope, flat, args.dry_run)
@@ -185,28 +188,31 @@ def _run(args, *, force: bool) -> int:
 
 
 def _cmd_info(args) -> int:
-    text = _read_packaged_skill()
+    skills = _read_packaged_skills()
     state_home = Path(os.environ.get("CODEXWRIGHT_HOME")
                       or os.environ.get("BUILD_MAS_HOME")
                       or Path.home() / ".local/share/codexwright").expanduser()
     print(f"codexwright {__version__}")
     print(f"package: {Path(__file__).resolve().parent}")
     print(f"state home: {state_home}")
-    print(f"skill: {_skill_version(text)}")
+    versions = sorted({_skill_version(text) for text in skills.values()})
+    print(f"skill: {', '.join(versions)}")
     print("review: run `codexwright review` in an interactive terminal")
     print("hosts (user scope):")
     for host in HOSTS:
-        target = _target_path(host, "user", None)
-        if target.is_symlink():
-            status = "symlinked"
-        elif not target.exists():
-            status = "not installed"
-        else:
-            try:
-                status = "current" if target.read_text(encoding="utf-8") == text else "stale"
-            except OSError:
-                status = "unreadable"
-        print(f"  {host}: {status} ({target})")
+        print(f"  {host}:")
+        for name, text in skills.items():
+            target = _target_path(host, "user", None, name)
+            if target.is_symlink():
+                status = "symlinked"
+            elif not target.exists():
+                status = "not installed"
+            else:
+                try:
+                    status = "current" if target.read_text(encoding="utf-8") == text else "stale"
+                except OSError:
+                    status = "unreadable"
+            print(f"    {name}: {status} ({target})")
     return 0
 
 

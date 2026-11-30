@@ -2,6 +2,11 @@
 name: codexwright
 description: Use codexwright MCP to analyze, build, edit, migrate, diagnose, refactor or verify an agentic workflow at any project stage from goals, code, diagrams, diffs or traces. Calls the shared Codex SDK service; no builder CLI or hooks.
 version: "0.5.0"
+metadata:
+  requires:
+    bins: [codexwright]
+    codexwright: ">=0.5.0"
+    mcp_tools: [codexwright_preflight, codexwright_login, codexwright_register, codexwright_import, codexwright_invoke, codexwright_read, codexwright_status, codexwright_apply, codexwright_verify, codexwright_recover]
 ---
 
 # Codexwright
@@ -24,6 +29,30 @@ This is a thin host adapter, not the builder itself. The Python service owns arc
 - Do not commit, push, deploy, send externally, read credentials or auto-install target dependencies as a side effect of analysis.
 - Default target output is a standalone Python Codex SDK workflow with task-level CLI/MCP. Target plugins, HTTP and resident workers are optional, not mandatory.
 - Internal worker/verifier threads are implementation details, not separate public services.
+
+## Lifecycle and phase skills
+
+The whole loop is: understand the existing system, choose the smallest
+architecture, build the change, evaluate it, prepare delivery, then observe
+runtime evidence. Stay in this entry skill for preflight, registration,
+invocation, paginated reads, approval-gated application and local review. Load a
+phase skill only when that phase needs its detail:
+
+- `codexwright-build` for analyze/build/edit/migrate/refactor/diagnose work,
+  exact proposal review, scope, apply and recovery.
+- `codexwright-eval` for eval datasets, `mas eval`, `mas compare`, thresholds and
+  generated CI.
+- `codexwright-deploy` for the generated Dockerfile, CI and health check, plus
+  optional HTTP, worker or plugin delivery.
+- `codexwright-observe` for `mas trace`, `mas cost`, OTLP export and what usage
+  does and does not measure.
+
+These phase skills are packaged guidance. Only this entry skill is verified as
+host-discovered; load a phase skill by name or path rather than assuming the host
+auto-selects it. Never let a phase skill bypass `codexwright_apply` approval.
+
+For choosing whether a need should be an Agent, a Skill, a tool or ordinary
+code, read [Capability recipes](references/recipes.md).
 
 ## Installation
 

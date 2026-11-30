@@ -47,9 +47,10 @@ def main():
     import codexwright
 
     print(f"codexwright {codexwright.__version__}")
-    skill = importlib.resources.files("codexwright").joinpath("skill/SKILL.md")
-    if not skill.is_file():
-        raise RuntimeError("Packaged Skill is missing")
+    skill_root = importlib.resources.files("codexwright").joinpath("skill")
+    for name in ("codexwright", "codexwright-build", "codexwright-eval", "codexwright-deploy", "codexwright-observe"):
+        if not (skill_root / name / "SKILL.md").is_file():
+            raise RuntimeError(f"Packaged Skill is missing: {name}")
     distribution = importlib.metadata.distribution("codexwright")
     names = [str(item) for item in distribution.files or []]
     if not any(name.endswith("LICENSE") for name in names):

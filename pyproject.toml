@@ -44,7 +44,7 @@ codexwright = "codexwright.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-codexwright = ["references/*.md", "templates/*.py", "schemas/*.json", "skill/*.md"]
+codexwright = ["references/*.md", "templates/*.py", "schemas/*.json", "skill/**/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "examples"]
