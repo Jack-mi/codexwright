@@ -60,9 +60,10 @@ own landing plan, command and acceptance check.
   - [x] Add a live, opt-in harness for the same 10 cases against a real repository.
   - [ ] Run 10 live edit cases before adding new builder features. Plan:
     1. Smoke first with
-       `CODEXWRIGHT_MODEL=<model> ~/.local/share/codexwright/venv/bin/python scripts/edit_regression.py --mode live --yes --case empty-proposal --max-tokens 40000`
+       `CODEXWRIGHT_MODEL=<model> ~/.local/share/codexwright/venv/bin/python scripts/edit_regression.py --mode live --yes --case empty-proposal --max-tokens 40000 --output artifacts/edit-smoke.json`
        and confirm the harness itself works without spending a full run.
-    2. Run the same command without `--case` and with `--max-tokens 120000`.
+    2. Run the same command without `--case`, with `--max-tokens 120000` and
+       `--output artifacts/edit-regression-live.json`.
     3. Keep the JSON report; 10/10 passes. Any failure is recorded as a
        proposal/spec defect, not hidden by loosening the case.
     Blocker: explicit model-quota authorization. No new builder feature lands

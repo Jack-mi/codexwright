@@ -1,0 +1,23 @@
+import importlib.util
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_harness():
+    spec = importlib.util.spec_from_file_location("edit_regression", ROOT / "scripts" / "edit_regression.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_static_run_writes_json_report(tmp_path):
+    output = tmp_path / "report.json"
+    code = load_harness().main(["--mode", "static", "--case", "empty-proposal", "--output", str(output)])
+    assert code == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["schema_version"] == "1.0"
+    assert report["mode"] == "static"
+    assert report["summary"] == {"total": 1, "passed": 1, "failed": 0}
+    assert report["cases"][0]["name"] == "empty-proposal"

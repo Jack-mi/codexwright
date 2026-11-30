@@ -253,6 +253,7 @@ def main(argv=None):
     parser.add_argument("--yes", action="store_true", help="Confirm live mode")
     parser.add_argument("--case", action="append", help="Run only the named case (repeatable)")
     parser.add_argument("--max-tokens", type=int, default=160000, help="Per-case token budget")
+    parser.add_argument("--output", type=Path, help="Write a JSON report of this run")
     args = parser.parse_args(argv)
     if args.mode == "live" and (not args.yes or not os.environ.get("CODEXWRIGHT_MODEL")):
         print("live mode requires --yes and CODEXWRIGHT_MODEL", file=sys.stderr)
@@ -270,11 +271,22 @@ def main(argv=None):
         print(f"budget: {args.max_tokens} tokens per case")
     print(f"{'CASE':<30}{'RESULT':<8}OBSERVED")
     failures = 0
+    records = []
     for case in selected:
         ok, observed = run_case(case, live=args.mode == "live", max_tokens=args.max_tokens)
         failures += 0 if ok else 1
         print(f"{case['name']:<30}{'PASS' if ok else 'FAIL':<8}{observed}")
+        records.append({"name": case["name"], "result": "pass" if ok else "fail", "observed": observed})
     print(f"\n{len(selected) - failures}/{len(selected)} cases passed")
+    if args.output:
+        report = {
+            "schema_version": "1.0",
+            "mode": args.mode,
+            "cases": records,
+            "summary": {"total": len(selected), "passed": len(selected) - failures, "failed": failures},
+        }
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return 0 if failures == 0 else 1
 
 
