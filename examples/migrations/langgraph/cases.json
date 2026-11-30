@@ -1,0 +1,42 @@
+[
+  {
+    "id": "pricing-positive",
+    "input": {"request": "Customers love the new pricing"},
+    "expected": {
+      "request": "Customers love the new pricing",
+      "topic": "pricing",
+      "stance": "positive",
+      "bullets": ["topic:pricing", "stance:positive", "words:5"]
+    }
+  },
+  {
+    "id": "retention-negative",
+    "input": {"request": "Churn is high and support is broken"},
+    "expected": {
+      "request": "Churn is high and support is broken",
+      "topic": "retention",
+      "stance": "negative",
+      "bullets": ["topic:retention", "stance:negative", "words:7"]
+    }
+  },
+  {
+    "id": "general-neutral",
+    "input": {"request": "Weekly sync notes"},
+    "expected": {
+      "request": "Weekly sync notes",
+      "topic": "general",
+      "stance": "neutral",
+      "bullets": ["topic:general", "stance:neutral", "words:3"]
+    }
+  },
+  {
+    "id": "empty-state",
+    "input": {"request": "   "},
+    "expected": {
+      "request": "   ",
+      "topic": "general",
+      "stance": "neutral",
+      "bullets": []
+    }
+  }
+]

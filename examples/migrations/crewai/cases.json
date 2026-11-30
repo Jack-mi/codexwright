@@ -1,0 +1,22 @@
+[
+  {
+    "id": "urgent-outage",
+    "input": {"ticket": "Production is DOWN after the deploy"},
+    "expected": {"priority": "urgent", "reason": "matched down"}
+  },
+  {
+    "id": "high-refund",
+    "input": {"ticket": "I need a refund for the last invoice"},
+    "expected": {"priority": "high", "reason": "matched refund"}
+  },
+  {
+    "id": "low-how-to",
+    "input": {"ticket": "How do I export a report?"},
+    "expected": {"priority": "low", "reason": "matched how do i"}
+  },
+  {
+    "id": "empty-default",
+    "input": {"ticket": "   "},
+    "expected": {"priority": "normal", "reason": "empty ticket defaults to normal"}
+  }
+]

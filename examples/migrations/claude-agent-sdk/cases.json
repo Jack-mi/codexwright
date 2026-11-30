@@ -1,0 +1,38 @@
+[
+  {
+    "id": "sev1-outage",
+    "input": {"incident": "Database outage. Users cannot log in."},
+    "expected": {
+      "severity": "sev1",
+      "summary": "Database outage.",
+      "next_action": "Page on-call and open an incident channel"
+    }
+  },
+  {
+    "id": "sev2-degraded",
+    "input": {"incident": "Checkout is degraded and errors are climbing"},
+    "expected": {
+      "severity": "sev2",
+      "summary": "Checkout is degraded and errors are climbing.",
+      "next_action": "Assign an owner and monitor"
+    }
+  },
+  {
+    "id": "sev3-slow",
+    "input": {"incident": "Checkout feels slow"},
+    "expected": {
+      "severity": "sev3",
+      "summary": "Checkout feels slow.",
+      "next_action": "Log and triage in the next standup"
+    }
+  },
+  {
+    "id": "empty-default",
+    "input": {"incident": "   "},
+    "expected": {
+      "severity": "sev3",
+      "summary": "No incident details provided.",
+      "next_action": "Log and triage in the next standup"
+    }
+  }
+]

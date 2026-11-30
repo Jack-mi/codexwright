@@ -1,0 +1,24 @@
+# codexwright
+
+> Architecture and construction assistant for building and evolving runnable agentic workflows on the Codex SDK, invoked from an existing coding agent through Skill guidance and a local MCP service.
+
+codexwright targets the Codex SDK only. `invoke` prepares an exact proposal; a human approves the diff and only `apply` writes target files. It is not a provider-neutral runtime or a hosted deployment.
+
+## Start
+
+- [README](README.md): Product overview, installation, and the MCP call flow.
+- [Product positioning](docs/product-positioning.md): Definition, layers, and explicit non-goals.
+- [Architecture blueprint](docs/codexwright-blueprint.md): IntakeEnvelope, ArchitectureSpec, operations, and runtime rules.
+- [Implementation status](docs/implementation-status.md): What is built and which evidence is current.
+
+## Migration guides
+
+- [CrewAI to codexwright](docs/migrations/crewai.md): Capture the crew's behavior contract and rebuild on the Codex SDK.
+- [LangGraph to codexwright](docs/migrations/langgraph.md): Preserve graph state and transitions while rebuilding the runtime.
+- [Claude Agent SDK to codexwright](docs/migrations/claude-agent-sdk.md): Keep the message/result contract and rebuild the loop.
+
+## Interfaces
+
+- [Codexwright Skill](skills/codexwright/SKILL.md): Host guidance for preflight, invoke, review, and apply.
+- [MCP tool surface](README.md#call-it-through-mcp): The ten `codexwright_*` tools and the human approval boundary.
+- [Docs home](docs/index.md): Rendered documentation entry point.
