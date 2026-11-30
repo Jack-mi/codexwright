@@ -14,6 +14,7 @@ Every lifecycle addition must still pass through the existing proposal / approva
   - [x] Install the Skill into Codex / Claude Code / OpenCode user and project scopes.
   - [x] Add a Skill version check and a source/package skill sync test.
   - [x] Document the future `uvx --from codexwright codexwright setup` path without claiming a published release.
+  - [x] Add a tag-triggered PyPI trusted-publishing workflow (publishing still needs PyPI setup).
 
 - [ ] **Human approval channel**
   - [x] Add a local review dashboard for pending proposals and kept evidence.
