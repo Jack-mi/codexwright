@@ -10,7 +10,7 @@ Bring a goal, a diagram, a failing trace, or an existing implementation. codexwr
 
 Use it inside **Codex, Claude Code, or OpenCode**, or through an MCP client in your automation. Start from nothing, improve a working system, or rebuild a workflow from another framework. You do not have to start over just to ask for help.
 
-codexwright is a workflow engineering assistant, delivered through **Skill guidance + a local MCP service**. Builder lifecycle operations have no CLI or Hook; a setup-only `codexwright setup|update|info|review` command installs the Skill and serves local human review. It helps you create or change your own workflow; it does not require a fixed Agent team or a new coding environment.
+codexwright is a workflow engineering assistant, delivered through **Skill guidance + a local MCP service**. Builder lifecycle operations have no CLI or Hook; a setup-only `codexwright setup|update|info|review` command installs the Skills and serves local human review. It helps you create or change your own workflow; it does not require a fixed Agent team or a new coding environment.
 
 `0.5.0` · Codex SDK/runtime `0.167.0` · [Rename and migration](docs/codexwright-migration.md) · [0.4.1 historical feedback](docs/mcp-0.4.1-feedback.md)
 
@@ -120,7 +120,7 @@ The current implementation requires Python 3.10+. The bootstrap installs the bui
 
 ### Install The Skill
 
-The `codexwright` console command only installs and inspects the Skill; builder operations stay MCP-only. From a source checkout:
+The `codexwright` console command only installs and inspects the Skills; builder operations stay MCP-only. `setup` installs the entry Skill plus the `codexwright-build`, `codexwright-eval`, `codexwright-deploy` and `codexwright-observe` phase Skills. From a source checkout:
 
 ```sh
 python3 -m pip install -e .
