@@ -109,14 +109,12 @@ own landing plan, command and acceptance check.
 - [ ] **Platform and host matrix**
   - [x] Linux CI workflow and installed-wheel check script.
   - [x] Same-fixture preflight/register/apply matrix for Codex, Claude Code and OpenCode.
-  - [ ] First Linux CI run and installed-wheel job pass on GitHub Actions.
-    `installed-wheel`, `generated-docker`, and both macOS suites passed in run
-    `46433358733` (2026-12-01). Ubuntu failed because its `bwrap` path did not
-    preserve interpreter symlinks, explicit executable files, or the isolated
-    relay socket. Those paths were fixed locally; the new run still has to pass.
-    The Pages failure was repository configuration, not code: GitHub Pages is
-    now enabled for `https://jack-mi.github.io/codexwright/`, and run
-    `46557645334` completed successfully.
+  - [x] First Linux CI run and installed-wheel job pass on GitHub Actions.
+    Run `46565474239` (2026-12-01) passed Ubuntu 3.10/3.13, macOS 3.10/3.13,
+    `installed-wheel`, and `generated-docker`. The Pages failure was repository
+    configuration, not code: GitHub Pages is now enabled for
+    `https://jack-mi.github.io/codexwright/`, and run `46557645334` completed
+    successfully.
   - [ ] Real host UI approval/login commissioning remains manual; see the P0
     commissioning plan above.
 

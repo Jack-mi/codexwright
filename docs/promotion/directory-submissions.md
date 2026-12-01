@@ -21,7 +21,7 @@ Ready-to-paste lines, metadata, and step-by-step instructions for listing `codex
 ## Recommended Submission Order
 
 1. Submit to **Glama (`glama.ai/mcp/servers`)** first and claim ownership via root `glama.json` so the Glama listing URL/badge is live before opening a PR to `punkpeye/awesome-mcp-servers` (which requires a Glama backlink).
-2. Submit to **`appcypher/awesome-mcp-servers`**, **`mcp.so`**, **`pulsemcp.com`**, and **`smithery.ai`** (these only require the public GitHub repository).
+2. Submit to **`mcp.so`**, **`pulsemcp.com`**, and **`smithery.ai`**. `appcypher/awesome-mcp-servers` is archived and no longer accepts PRs.
 3. Submit to **`punkpeye/awesome-mcp-servers`** once a Glama backlink or badge is present on the project README or docs site.
 4. Publish `codexwright==0.5.0` to PyPI (including the PyPI README ownership marker) and run **`mcp-publisher`** for the **Official MCP Registry**.
 5. Submit the Web UI Issue Form on **`hesreallyhim/awesome-claude-code`** once the repository satisfies its age/activity or star threshold.
@@ -65,6 +65,9 @@ Adds [Jack-mi/codexwright](https://github.com/Jack-mi/codexwright) under **Codin
 
 ## 2. `appcypher/awesome-mcp-servers`
 
+- **Status:** Archived upstream. A fork/branch was prepared, but GitHub rejected
+  PR creation because the archived repository does not accept pull requests.
+  Do not count this as a submission.
 - **Repository**: [https://github.com/appcypher/awesome-mcp-servers](https://github.com/appcypher/awesome-mcp-servers)
 - **Target section in `README.md`**: `## 💻 <a name="development-tools"></a>Development Tools` (alternative section: `## ⚙️ <a name="workflow-automation"></a>Workflow Automation`)
 
@@ -190,6 +193,8 @@ curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.
 ### 5.1 Glama (`glama.ai/mcp/servers`)
 
 - **URL**: [https://glama.ai/mcp/servers](https://glama.ai/mcp/servers)
+- **Current gate:** `Add Server` requires a Glama account; the live form opened
+  an account/login screen. No listing or ownership claim was submitted.
 - **Repo ownership file**: Root `glama.json` (`{"$schema": "https://glama.ai/mcp/schemas/server.json", "maintainers": ["Jack-mi"]}`)
 - **Steps**:
   1. Ensure `glama.json` and `server.json` are pushed to `main` on `https://github.com/Jack-mi/codexwright`.

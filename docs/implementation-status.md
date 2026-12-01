@@ -161,6 +161,12 @@ passes 46 tests locally; `git diff --check` passes. These document and manifest
 changes do not prove new directory placement, package publication, or human UI
 commissioning.
 
+Linux CI follow-up: run `46565474239` passes all six jobs (Ubuntu/macOS on
+Python 3.10 and 3.13, installed-wheel, and generated-docker). The fixes preserve
+interpreter symlink targets and explicit executable dependencies, keep the
+relay socket isolated inside the Linux network namespace, and assert host files
+remain unchanged even when an unmounted path exists only inside the sandbox.
+
 ## 0.3.0 MCP-Only Migration
 
 The builder command module and console scripts are removed. The standalone MCP module and all host launchers use the private Python interpreter directly. Registration, selected attachment import, secure URL login and retained-run recovery have MCP tools. Application reviews every diff page through human form elicitation and stops without a supporting client; there is no CLI or Hook approval bypass. Builder state and generated workflow interfaces are retained. Commercialization is a document-only proposal, not shipped payment or remote-hosting code. Current migration acceptance is recorded separately in `mcp-only-acceptance.md`; the following 0.2.0 trials are historical.

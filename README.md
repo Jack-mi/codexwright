@@ -113,7 +113,7 @@ Adapters share one builder and do not replace the Codex SDK runtime or weaken ap
 
 ## Status And Limits
 
-0.5.0 passes 336 tests, one skipped test, and six example subtests locally; the built wheel and stdio MCP discovery pass. GitHub Actions has verified the installed-wheel job, generated Docker image, and macOS test matrix; the Ubuntu suite is being validated after Linux sandbox fixes. Not yet verified: real human approval/login on every host and the live model edit cases. PyPI and marketplace packages are not published. Telemetry is opt-in and off by default ([Telemetry](docs/telemetry.md)).
+The local macOS suite reports 336 passed, 2 skipped, and six example subtests. GitHub Actions passes the full Ubuntu/macOS matrix, installed-wheel check, and generated Docker build (run `46565474239`). Not yet verified: real human approval/login on every host and the live model edit cases. PyPI and marketplace packages are not published. Telemetry is opt-in and off by default ([Telemetry](docs/telemetry.md)).
 
 Boundary: exact proposal, scope, revision, snapshot, and one-use human approval. Generated SDK state is private; checks and tools are OS-sandboxed; unknown outcomes are reconciled, never replayed. See [Implementation status](docs/implementation-status.md) and [Product positioning](docs/product-positioning.md).
 
