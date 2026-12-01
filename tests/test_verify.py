@@ -1,5 +1,7 @@
 import json
 import socket
+import subprocess
+import sys
 import threading
 
 import pytest
@@ -43,6 +45,22 @@ def test_sandbox_blocks_mutation_and_external_read(tmp_path):
     (root / "probe.py").write_text("from pathlib import Path\nfor name in " + repr([str(sibling), str(root / "modified")]) + ":\n    try:\n        Path(name).write_text('attempt')\n    except PermissionError:\n        pass\n    else:\n        raise SystemExit(9)\nprint('DENIED')\n")
     result = execute_check(CheckSpec(id="sandbox", kind="cli_smoke", target="probe.py", expected="DENIED"), root, tmp_path / "evidence")
     assert result["status"] == "passed", result
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux bubblewrap diagnostics")
+def test_linux_sandbox_executes_python_interpreter(tmp_path):
+    from codexwright.verify import sandbox_command
+
+    root = tmp_path / "target"
+    temporary = tmp_path / "temporary"
+    root.mkdir()
+    temporary.mkdir()
+    result = subprocess.run(
+        sandbox_command([sys.executable, "-c", "print('sandbox-ok')"], root, temporary),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0 and result.stdout.strip() == "sandbox-ok", result
     assert sibling.read_text() == "fixture" and not (root / "modified").exists()
 
 
