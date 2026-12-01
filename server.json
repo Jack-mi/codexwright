@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Jack-mi/codexwright",
+  "title": "codexwright",
+  "description": "Approval-gated Codex SDK workflow builder with lifecycle Skills, staged diff review, and evals.",
+  "version": "0.5.0",
+  "websiteUrl": "https://jack-mi.github.io/codexwright/",
+  "repository": {
+    "url": "https://github.com/Jack-mi/codexwright",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "codexwright",
+      "version": "0.5.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "CODEXWRIGHT_ALLOW_APPLY",
+          "description": "Set to 1 to expose codexwright_apply (human diff approval is still required).",
+          "default": "1",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CODEXWRIGHT_HOME",
+          "description": "Optional directory for codexwright workspace, session, and proposal state.",
+          "format": "filepath",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CODEXWRIGHT_MODEL",
+          "description": "Optional Codex model override used by the builder service.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "license": "Apache-2.0"
+    }
+  }
+}

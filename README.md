@@ -1,16 +1,27 @@
 # codexwright
 
+[![CI](https://github.com/Jack-mi/codexwright/actions/workflows/test.yml/badge.svg)](https://github.com/Jack-mi/codexwright/actions/workflows/test.yml)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0b6b57)](https://jack-mi.github.io/codexwright/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 ![codexwright overview: materials to design and build, human-reviewed changes, verification-gated application, and a standalone Codex SDK workflow](docs/promotion/codexwright-workflow-overview.png)
 
-### Build the workflow. Keep your coding agent.
+**Design, build, migrate, and evolve runnable agentic workflows on the Codex SDK from the coding agent you already use.**
 
-**Design, build, and evolve agentic workflows with the Codex SDK, from the coding agent you already use.**
+Turning a goal, existing repository, diagram, failing trace, or legacy agent framework into a reliable workflow usually forces teams to hand-wire orchestration, sandboxes, and eval gates or adopt a separate framework runtime. `codexwright` solves this inside `Codex`, `Claude Code`, `OpenCode`, or any stdio MCP client through lifecycle Agent Skills backed by a local MCP builder service.
 
-Bring a goal, code, a diagram, a failing trace, or an existing implementation. codexwright chooses the smallest useful architecture: an Agent, Skill, tool, or ordinary code, then turns it into a runnable, verifiable Codex SDK workflow. Use it inside Codex, Claude Code, OpenCode, or any MCP client.
+`codexwright` follows a **single-Agent-first** architecture policy: it selects the smallest sufficient mix of one Agent, reusable Skills, bounded tools, or ordinary code, adding multi-Agent threads only when justified. `codexwright_invoke` stages and verifies an exact diff proposal without touching your files; `codexwright_apply` writes only after page-by-page human approval via MCP form elicitation or `codexwright review`. The output is a **standalone Codex SDK package** (library, `mas` CLI, and task-level MCP server) with zero runtime dependency on `codexwright`.
 
-codexwright is Skill guidance plus a local stdio MCP service. `invoke` prepares an exact proposal; `apply` writes only after human approval. The setup-only CLI installs the Skills and serves local review.
+`0.5.0` | Codex SDK/runtime `0.167.0` | Python 3.10+ | Apache-2.0
 
-`0.5.0` · Codex SDK/runtime `0.167.0` · Python 3.10+
+## When To Use codexwright
+
+| Approach | Target runtime | Host workflow | Architecture posture | Write / change gate | Evaluation & ops |
+| --- | --- | --- | --- | --- | --- |
+| Hand-written Codex SDK | Codex SDK | Any editor or coding agent, manual wiring | Manual per repository | Direct file edits and repo tests | Custom scripts per project |
+| LangGraph / CrewAI | Framework graph or crew runtime | Python SDK and framework CLI | Multi-node graphs or multi-role crews by default | Direct code edits | Framework or external SaaS tracing and evals |
+| Google agents-cli (ADK) | Google ADK / Vertex AI Agent Engine | Standalone scaffold CLI + Agent Skills | ADK agent templates and Cloud harness | CLI scaffolding and direct edits | ADK eval, OTel, Vertex deploy scaffold |
+| codexwright (Codex SDK) | Standalone Codex SDK package (no builder runtime dep) | Inside Codex, Claude Code, OpenCode, or stdio MCP | Single-Agent-first (`ArchitectureSpec`: Agent, Skill, tool, or code) | Staged `invoke` diff + page-by-page human-approved `apply` | Built-in `mas eval`, `compare`, `analyze`, OTLP `trace`, `cost`, Docker + CI |
 
 ## Install
 
@@ -24,19 +35,14 @@ codex plugin marketplace add "$PWD"
 codex plugin add codexwright@codexwright-local
 ```
 
-Bootstrap installs a private builder at `~/.local/share/codexwright/venv` and leaves your target project untouched. For a custom location, pass `--environment` and use the interpreter it prints.
-
-Install the Skills:
+Bootstrap installs a private builder at `~/.local/share/codexwright/venv` (override with `--environment`) without touching your target project. Install the lifecycle Skills (`codexwright` plus `build`, `eval`, `deploy`, and `observe`):
 
 ```sh
 python3 -m pip install -e .
-codexwright setup                                   # detected hosts, user scope
+codexwright setup                                   # detected hosts, user scope (future PyPI: uvx --from codexwright codexwright setup)
 codexwright setup --host codex --scope project --project .
-codexwright update                                  # refresh installed hosts
-codexwright info                                    # versions and install status
+codexwright update && codexwright info
 ```
-
-`setup` installs the entry Skill plus the `codexwright-build`, `codexwright-eval`, `codexwright-deploy`, and `codexwright-observe` phase Skills. Once published, `uvx --from codexwright codexwright setup` works without a checkout.
 
 Point your MCP client at the private interpreter:
 
@@ -56,7 +62,7 @@ Point your MCP client at the private interpreter:
 
 ## Use
 
-Ask the Skill to preflight, register a project, and invoke with a goal plus a stable idempotency key. These are MCP tool arguments, not shell commands:
+Ask the Skill to preflight, register a project, and invoke with a goal plus a stable idempotency key (MCP tool calls, not shell commands):
 
 ```text
 codexwright_preflight({})
@@ -71,11 +77,7 @@ codexwright_read({"category": "proposals", "reference": "prop_ID"})
 codexwright_apply({"request": {"proposal_id": "prop_ID", "idempotency_key": "apply-v1"}})
 ```
 
-Read every diff page until `next_offset` is null before applying. Apply requires MCP form approval, or the local review dashboard when the host cannot show one:
-
-```sh
-codexwright review
-```
+Read every diff page until `next_offset` is null before applying. Apply requires MCP form approval, or `codexwright review` in a local browser when the host lacks form elicitation.
 
 Operations: `analyze`, `review`, `explain`, and `plan` inspect; `build`, `edit`, `migrate`, and `refactor` prepare scoped proposals; `auto` chooses. Follow-ups reuse `session_id` with a new idempotency key. `codexwright_status` inspects a run; `codexwright_recover` reconciles an interrupted run without replaying writes.
 
@@ -89,12 +91,10 @@ The output is a standalone Codex SDK package with library, `mas` CLI, and task-l
 python3 -m venv .venv
 .venv/bin/python -m pip install .
 .venv/bin/mas run --input request.json
-.venv/bin/mas status --run-id latest
-.venv/bin/mas verify --run-id latest
+.venv/bin/mas status --run-id latest && .venv/bin/mas verify --run-id latest
 .venv/bin/mas eval --dataset tests/eval.json --min-pass-rate 1.0
 .venv/bin/mas analyze --report artifacts/eval.json
-.venv/bin/mas trace --run-id latest --output trace.json
-.venv/bin/mas cost --run-id latest
+.venv/bin/mas trace --run-id latest --output trace.json && .venv/bin/mas cost --run-id latest
 .venv/bin/mas serve
 ```
 
@@ -113,9 +113,23 @@ Adapters share one builder and do not replace the Codex SDK runtime or weaken ap
 
 ## Status And Limits
 
-0.5.0 passes 334 tests, one skipped test, and six example subtests; the built wheel and stdio MCP discovery pass. Not yet verified: real human approval/login on every host, live model edit cases, a real Docker build, and the first Linux/installed-wheel CI run. PyPI and marketplace packages are not published. Telemetry is opt-in and off by default ([Telemetry](docs/telemetry.md)).
+0.5.0 passes 336 tests, one skipped test, and six example subtests locally; the built wheel and stdio MCP discovery pass. GitHub Actions has verified the installed-wheel job, generated Docker image, and macOS test matrix; the Ubuntu suite is being validated after Linux sandbox fixes. Not yet verified: real human approval/login on every host and the live model edit cases. PyPI and marketplace packages are not published. Telemetry is opt-in and off by default ([Telemetry](docs/telemetry.md)).
 
 Boundary: exact proposal, scope, revision, snapshot, and one-use human approval. Generated SDK state is private; checks and tools are OS-sandboxed; unknown outcomes are reconciled, never replayed. See [Implementation status](docs/implementation-status.md) and [Product positioning](docs/product-positioning.md).
+
+## FAQ
+
+### Is codexwright an agent runtime?
+No. `codexwright` is a build-time architecture and construction service (Skills + local stdio MCP). Generated workflows execute directly on the Codex SDK with their own library, `mas` CLI, and task-level MCP server, and never import `codexwright` at runtime.
+
+### How does codexwright compare to Google's `agents-cli`?
+Google's `agents-cli` scaffolds and operates agents targeting Google ADK and Vertex AI. `codexwright` targets the Codex SDK, runs inside your existing coding agent over stdio MCP, enforces a single-Agent-first `ArchitectureSpec`, and gates every target write behind page-by-page human diff approval.
+
+### Does using Claude Code or OpenCode replace the Codex SDK runtime?
+No. Host adapters in Codex, Claude Code, OpenCode, or any stdio MCP client only load the Skills and invoke the `codexwright_*` MCP tools. Both the shared builder service and the generated workflow run on the Codex SDK.
+
+### When should I migrate from CrewAI or LangGraph?
+Migrate when your workflow's value is captured by an observable input/output contract and you want Codex SDK execution, OS-sandboxed tools, and deterministic verification without maintaining a separate crew or graph runtime. See the [CrewAI](docs/migrations/crewai.md), [LangGraph](docs/migrations/langgraph.md), and [Claude Agent SDK](docs/migrations/claude-agent-sdk.md) guides.
 
 ## Documentation
 
@@ -123,12 +137,13 @@ Boundary: exact proposal, scope, revision, snapshot, and one-use human approval.
 | --- | --- |
 | [Product positioning](docs/product-positioning.md) | Value, lifecycle, host integration, target output, scope |
 | [Architecture blueprint](docs/codexwright-blueprint.md) | Boundaries, SDK mapping, contracts, lifecycle |
-| [Docs index](docs/index.md) | All guides and migration material |
+| [Docs index](docs/index.md) | Published guides, comparison matrix, and migration material |
 | [Migration](docs/codexwright-migration.md) | 0.5.0 identifiers, installation, state compatibility |
 | [Evaluation and operations](docs/evaluation-and-operations.md) | Eval datasets, compare, analyze, trace, cost |
 | [Extensions](docs/extensions.md) | Bounded metrics, deploy declarations, version negotiation |
 | [Commissioning](docs/commissioning.md) | Manual host approval/login matrix |
 | [Release](docs/release.md) | PyPI trusted-publishing checklist |
+| [CHANGELOG](CHANGELOG.md) | Release notes for 0.5.0 and 0.2.0-0.4.1 history |
 
 ## Development
 

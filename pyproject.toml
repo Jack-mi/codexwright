@@ -9,7 +9,21 @@ description = "Codex SDK agentic workflow architect and builder with Skill and M
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
-keywords = ["codex", "codex-sdk", "agentic-workflow", "mcp", "agent", "workflow", "openai"]
+keywords = [
+  "codex",
+  "codex-sdk",
+  "openai-codex",
+  "mcp",
+  "mcp-server",
+  "model-context-protocol",
+  "agent-skills",
+  "claude-code",
+  "opencode",
+  "coding-agent",
+  "agentic-workflows",
+  "ai-agents",
+  "llm-evaluation",
+]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
@@ -35,7 +49,8 @@ dependencies = [
 Homepage = "https://github.com/Jack-mi/codexwright"
 Repository = "https://github.com/Jack-mi/codexwright"
 Issues = "https://github.com/Jack-mi/codexwright/issues"
-Documentation = "https://github.com/Jack-mi/codexwright#readme"
+Documentation = "https://jack-mi.github.io/codexwright/"
+Changelog = "https://github.com/Jack-mi/codexwright/blob/main/CHANGELOG.md"
 
 [project.scripts]
 codexwright = "codexwright.cli:main"

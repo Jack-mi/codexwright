@@ -126,14 +126,40 @@ The P2 ecosystem slice is implemented:
 - A capability recipe catalog plus docs for extensions, telemetry, release and
   host commissioning, linked from `docs/index.md`, `llms.txt` and the README.
 
-Evidence: the full suite passes 334 tests, one skipped test and six example
+Evidence: the full suite passes 336 tests, one skipped test and six example
 subtests. Targeted suites cover skills/CLI/adapters (19), extensions/eval/
 workflow (40), telemetry (14) and the host matrix (3).
 `scripts/installed_wheel_check.py` passes with all five packaged Skills and ten
 tools; `scripts/host_matrix.py` passes for Codex, Claude Code and OpenCode;
 `scripts/edit_regression.py --mode static` passes 10/10; every workflow YAML
 parses. Not yet done: PyPI publication, real host approval/login commissioning,
-the 10 live edit cases, a real Docker build, and the first GitHub Actions run.
+the 10 live edit cases, and a complete green GitHub Actions run.
+
+## Search and Documentation Follow-up: 2026-12-01
+
+Repository metadata now uses the Codex SDK / Claude Code / OpenCode / MCP
+description, twelve focused topics, and the live GitHub Pages homepage
+`https://jack-mi.github.io/codexwright/`. GitHub Pages is enabled with workflow
+builds; run `46557645334` completed successfully and the site returns HTTP 200.
+
+The README now leads with the supported hosts, standalone Codex SDK output,
+single-Agent-first selection, and human approval boundary. It includes badges,
+a comparison table, and FAQ. The docs site has the same comparison/FAQ and
+`SoftwareSourceCode` JSON-LD. `llms.txt` fixes the stale MCP anchor, and
+`docs/llms.txt` supplies the Pages-hosted LLM index. `CHANGELOG.md` records
+0.5.0 and earlier versions. PyPI metadata adds the expanded keywords, docs URL,
+and changelog URL.
+
+Directory preparation includes `glama.json`, a root `server.json` validated
+against the downloaded official MCP Registry schema, and copy-ready directory
+submissions. Social/technical drafts are updated for 0.5.0 with an English
+migration article and a Chinese capability-selection article. No directory has
+been submitted and no PyPI package has been published.
+
+Evidence: `tests/test_inputs.py tests/test_verify.py tests/test_release_fixes.py tests/test_public_portability.py tests/test_migration_examples.py`
+passes 46 tests locally; `git diff --check` passes. These document and manifest
+changes do not prove new directory placement, package publication, or human UI
+commissioning.
 
 ## 0.3.0 MCP-Only Migration
 

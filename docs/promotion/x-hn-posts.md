@@ -1,6 +1,6 @@
 # codexwright X / Hacker News drafts
 
-Based on local `main` at `d9c21cf` (`0.4.0`), reviewed on 2026-11-09.
+Based on local `main` at `53f59dc` (`0.5.0`), reviewed on 2026-12-01.
 These are drafts only; nothing has been posted.
 
 ## Product-logic infographic
@@ -30,12 +30,14 @@ multi-agent team generator. Its strongest differentiators are:
 - Start from a goal, existing code, documents, images, diffs, or failing traces.
 - Prefer one Agent; add Skills, tools, or Agents only when justified.
 - Review an exact proposal before `apply` can write target files.
-- Produce a standalone Codex SDK workflow and verification evidence.
-- Invoke the same builder through Skill-guided MCP from Codex, Claude Code, or OpenCode.
+- Produce a standalone Codex SDK workflow with `mas eval`, `mas compare`, `mas analyze`, `mas trace` (OTLP), `mas cost`, and Docker/CI scaffolds.
+- Install 5 lifecycle Skills (`codexwright`, `codexwright-build`, `codexwright-eval`, `codexwright-deploy`, `codexwright-observe`) via a setup-only CLI (`codexwright setup|update|info|review`), while keeping builder lifecycle operations MCP-only (`invoke` stages a proposal, `apply` requires exact-diff human approval) across Codex, Claude Code, and OpenCode.
 
-Do not call it production-proven, PyPI-published, hosted, or open-source. The
-repository is public, but no license has been selected. Current acceptance is
-local macOS acceptance, not a production reliability benchmark.
+Open-source under **Apache-2.0** (`LICENSE`), with static documentation at
+`https://jack-mi.github.io/codexwright/`. Do not call it production-proven,
+PyPI-published, or hosted. Human UI commissioning across all 3 hosts and the 10
+live edit quota runs remain documented as open items in `docs/commissioning.md`
+and `docs/implementation-status.md`.
 
 ## X series
 
@@ -47,16 +49,25 @@ standalone-output, and feedback posts are the best starting set.
 Attach `codexwright-product-logic.png`.
 
 ```text
-I built codexwright 🚀 Engineer multi-agent systems (MAS) from your coding agent.
+I open-sourced codexwright 0.5.0 (Apache-2.0) 🚀 Engineer Codex SDK workflows from the coding agent you already use.
 
 Goals, code, or traces -> Codex SDK workflows. Single-Agent first; multi-Agent when justified. Exact diffs, human approval, verification ✅
 
-Skill-guided MCP 🧩
+Docs: https://jack-mi.github.io/codexwright/
+Repo: https://github.com/Jack-mi/codexwright
+```
+
+### X2 - The agents-cli mental model
+
+```text
+What Google's agents-cli is to ADK, codexwright is to the OpenAI Codex SDK—plus an approval-gated MCP build service and single-agent-first verification.
+
+5 lifecycle Skills (codexwright + build/eval/deploy/observe) guide Codex, Claude Code, or OpenCode through exact-diff proposals before writing a single file.
 
 https://github.com/Jack-mi/codexwright
 ```
 
-### X2 - Single-Agent first
+### X3 - Single-Agent first
 
 ```text
 🤖 Multi-agent should be justified architecture, not the default template.
@@ -66,7 +77,7 @@ https://github.com/Jack-mi/codexwright
 https://github.com/Jack-mi/codexwright
 ```
 
-### X3 - Approval boundary
+### X4 - Approval boundary
 
 ```text
 🛠️ Agent builders often stop at scaffolding.
@@ -80,35 +91,35 @@ codexwright separates:
 A model saying "done" is not the acceptance gate 🚫
 ```
 
-### X4 - Improve an existing system
+### X5 - Improve or migrate an existing system
 
 ```text
 🔧 You shouldn't have to rebuild your agent system just to improve it.
 
-📦 codexwright can start from existing code, a diff, a trace, or a failed test. Existing Codex SDK systems are edited in scope; other runtimes are migrated with explicit behavior criteria.
+📦 codexwright starts from existing code, a diff, a trace, or a failed test. Existing Codex SDK systems are edited in scope; CrewAI, LangGraph, and Claude Agent SDK pipelines are migrated with explicit behavior criteria.
 ```
 
-### X5 - Standalone output
+### X6 - Standalone output + deterministic ops
 
 ```text
 📦 What does codexwright produce?
 
-🧩 A standalone Codex SDK workflow with library, CLI, and task-level MCP entrypoints. It does not import codexwright at runtime.
+🧩 A standalone Codex SDK package (library, `mas` CLI, task-level MCP, Docker + CI scaffold) with zero runtime dependency on codexwright.
 
-The builder is the tool. Your workflow is the product 🚀
+Includes `mas eval`, `mas compare`, `mas analyze` (deterministic failure clustering), `mas trace` (OTLP), and `mas cost`.
 
-https://github.com/Jack-mi/codexwright
+https://jack-mi.github.io/codexwright/
 ```
 
-### X6 - Keep your host
+### X7 - Keep your host (setup-only CLI + MCP builder)
 
 ```text
 💻 Keep the coding agent you already use.
 
-🔌 codexwright exposes one builder through stdio MCP, guided by thin Skills and adapters for Codex, Claude Code, and OpenCode. No builder CLI, no lifecycle Hooks, no replacement coding client.
+🔌 `codexwright setup|update|info|review` installs 5 lifecycle Skills across Codex, Claude Code, and OpenCode and serves local diff review. All builder operations stay MCP-only (`invoke` vs human-approved `apply`).
 ```
 
-### X7 - Controls outside the model
+### X8 - Controls outside the model
 
 ```text
 🛡️ Agent workflow controls belong outside the model.
@@ -116,27 +127,27 @@ https://github.com/Jack-mi/codexwright
 ⚙️ codexwright uses typed work packets, scoped tools, budgets, retries, snapshots, one-use approvals, and verification. Failed, partial, blocked, and unknown outcomes stay visible.
 ```
 
-### X8 - Transparent release status
+### X9 - Transparent 0.5.0 release status
 
 ```text
-🚀 codexwright 0.4.0 is public for feedback.
+🚀 codexwright 0.5.0 is out under Apache-2.0.
 
-✅ macOS acceptance: 164 tests + 6 example subtests pass in source and installed-wheel suites.
+✅ 334+ passing tests + 6 example subtests; Docker scaffold & installed-wheel checks passing in GitHub Actions CI; static docs live.
 
-⚠️ No PyPI or license yet. Host approval/login UI and production reliability remain unverified.
+⚠️ Honest limits: PyPI is not published yet, and manual UI commissioning across all 3 hosts + live 10-case edit quota runs remain open (tracked in docs/commissioning.md).
 
 https://github.com/Jack-mi/codexwright
 ```
 
-### X9 - Feedback
+### X10 - Feedback
 
 ```text
 🤔 What is the most painful part of building agent workflows today?
 
-1. Choosing the architecture
-2. Integrating tools and Skills
-3. Debugging handoffs
-4. Verifying that the result actually works
+1. Choosing single-Agent vs multi-Agent architecture
+2. Integrating tools and Skills safely
+3. Migrating brittle graphs/crews without losing behavior
+4. Running deterministic evals and failure analysis
 
 I'm building codexwright around these problems:
 https://github.com/Jack-mi/codexwright
@@ -169,20 +180,28 @@ Show HN: Codexwright, build and verify Agent workflows from your coding agent
 ### First comment
 
 ```text
-Hi HN - I built codexwright because I wanted help engineering Agent workflows without adopting another fixed multi-agent framework.
+Hi HN - I built codexwright (Apache-2.0) because I wanted an engineering layer for OpenAI Codex SDK workflows without adopting another heavyweight multi-agent runtime. A quick mental model: what Google's agents-cli is to ADK, codexwright is to the OpenAI Codex SDK—plus an approval-gated MCP build service and single-agent-first verification.
 
 It accepts a goal, existing code, documents/images, a diff, or a failing trace. It chooses one Agent by default, adds Skills/tools/Agents only when justified, and stages an exact proposal. Nothing writes to the target until the proposal is reviewed and approved.
 
-The result is a standalone Codex SDK package with library, CLI, and task-level MCP interfaces. It does not import codexwright at runtime. The builder itself is available through stdio MCP, with thin Skills and adapters for Codex, Claude Code, and OpenCode. There is no builder CLI or lifecycle Hook.
+The output is a standalone Codex SDK package (library, `mas` CLI, task-level MCP, Dockerfile, healthcheck, and GitHub Actions CI) with zero runtime dependency on codexwright. Generated workflows include `mas eval`, `mas compare`, `mas analyze` (deterministic failure clustering), `mas trace` (opt-in OTLP), and `mas cost` (`not_a_bill: true`).
 
-Current acceptance includes real SDK planning and one single-Agent candidate build. Source and installed-wheel suites each pass 164 tests + 6 example subtests. Two fresh scoped-edit trials failed safely and remain visible in the ledger. This is local macOS acceptance, not a production reliability claim.
+A small setup-only CLI (`codexwright setup|update|info|review`) installs 5 lifecycle Skills (`codexwright`, `codexwright-build`, `codexwright-eval`, `codexwright-deploy`, `codexwright-observe`) across Codex, Claude Code, and OpenCode and runs a local diff-review dashboard when a host lacks MCP form elicitation. Builder lifecycle operations stay MCP-only (`invoke` stages a proposal, `apply` requires exact-diff human approval).
 
-Current limits: real user-completed approval and new-login UI commissioning are pending, remote-model end-to-end remains unverified, and there is no PyPI or hosted release. No license has been selected yet.
+Current 0.5.0 status: 334+ passing tests + 6 example subtests, static 10/10 edit regression, host matrix checks, and Docker scaffold + installed-wheel checks passing in GitHub Actions CI. Docs and migration guides (CrewAI, LangGraph, Claude Agent SDK) are at https://jack-mi.github.io/codexwright/.
+
+Honest limits: PyPI publication is not live yet, and manual human UI commissioning across all three hosts plus live 10-case model-quota edit runs remain open (documented in `docs/commissioning.md`). No built-in LLM-as-judge is bundled—custom metrics live in project code via `workflow.extensions.json`.
 
 I would especially like feedback on the approval/verification model and whether the generated workflow boundary makes sense.
 ```
 
 ### Short answers for likely comments
+
+**How does this compare to Google's `agents-cli`?**
+
+```text
+What Google's agents-cli is to ADK, codexwright is to the OpenAI Codex SDK—plus an approval-gated MCP build service and single-agent-first verification. Both install lifecycle Skills (`build`, `eval`, `deploy`, `observe`) into your coding agent, but codexwright backs those Skills with a stateful stdio MCP server that enforces single-Agent baselines, paged diff review, snapshot locks, and one-use human approval before writing target files.
+```
 
 **Why not just prompt Codex to build the workflow?**
 
@@ -208,9 +227,15 @@ No. They are alternative hosts for invoking the same builder. The current builde
 No. It is a coding-agent-accessible engineering tool that produces a real Python/Codex SDK project. The point is not to hide code; it is to make architecture, changes, approval, and verification explicit.
 ```
 
+**Why does `codexwright` have a CLI if builder operations are MCP-only?**
+
+```text
+`codexwright setup|update|info|review` only installs the 5 lifecycle Skills (`codexwright`, `codexwright-build`, `codexwright-eval`, `codexwright-deploy`, `codexwright-observe`) into Codex/Claude Code/OpenCode and opens the local 127.0.0.1 diff-review dialog when a host lacks MCP form approval. Staging proposals (`invoke`) and writing approved diffs (`apply`) only happen through the MCP server so there is no unreviewed CLI write bypass.
+```
+
 ## Before posting
 
 - Recheck the README if installation, licensing, platform support, or release status changes.
-- Post X1 first; use X2-X7 as standalone follow-ups, then X8/X9 when feedback is useful.
+- Post X1 first; use X2 (`agents-cli` framing) and X3-X8 as standalone follow-ups, then X9/X10 when status and feedback threads make sense.
 - On HN, answer technical questions directly and keep failures and limits visible.
 - Do not use the historical single-run latency/token measurements as a general benchmark.
