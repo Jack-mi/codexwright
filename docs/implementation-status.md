@@ -154,7 +154,13 @@ Directory preparation includes `glama.json`, a root `server.json` validated
 against the downloaded official MCP Registry schema, and copy-ready directory
 submissions. Social/technical drafts are updated for 0.5.0 with an English
 migration article and a Chinese capability-selection article. No directory has
-been submitted and no PyPI package has been published.
+been approved or indexed yet, and no PyPI package has been published.
+
+Browser follow-up: Glama accepted the server for review (the listing is still
+pending), and the GitHub social preview was uploaded; the public repository
+page's `og:image` points to the uploaded repository image. MCP.so required a
+paid submission, PulseMCP is paused, Smithery is migrating its submission flow,
+and appcypher/awesome-mcp-servers is archived. None of those is marked listed.
 
 Evidence: `tests/test_inputs.py tests/test_verify.py tests/test_release_fixes.py tests/test_public_portability.py tests/test_migration_examples.py`
 passes 46 tests locally; `git diff --check` passes. These document and manifest
