@@ -30,6 +30,11 @@ behavior.
 
 ## Publish
 
+The tag also starts the PyPI publish job. Until the `pypi` environment and
+trusted publisher are configured, that job is expected to stop with an
+authentication/configuration error; this is not a published release. Do not tag
+to create only a GitHub Release if an expected-red PyPI job is not acceptable.
+
 ```sh
 git tag v0.5.0
 git push origin v0.5.0
