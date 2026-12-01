@@ -13,6 +13,12 @@ token is stored in the repository.
 3. Keep the GitHub environment `pypi` protected if the account uses required
    reviewers.
 
+PyPI expects the owner/repository `Jack-mi/codexwright`, workflow name
+`release.yml`, and environment `pypi`. The first `v0.5.0` tag attempt returned
+`invalid-publisher` because these settings had not been configured; the package
+build itself succeeded. Configure the publisher, then rerun the `publish` job
+or publish the next tagged release.
+
 ## Before tagging
 
 ```sh
