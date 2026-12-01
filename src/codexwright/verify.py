@@ -18,9 +18,46 @@ from .contracts import CheckSpec
 from .errors import CodexwrightError
 from .network import model_network
 from .runtime import verification_environment
-from .templates.execution import bounded_output, executable_files, sensitive_paths
+from .templates.execution import bounded_output, executable_files, python_install_roots, sensitive_paths
 from .store import atomic_json
 from .workspace import FRAMEWORKS, file_hash, has_secret, relative_file, snapshot
+
+LINUX_LOOPBACK_BRIDGE = """import fcntl, json, select, socket, struct, subprocess, sys, threading
+sock_path, ports = sys.argv[1], json.loads(sys.argv[2])
+cmd = sys.argv[4:]
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ctl:
+    ifr = bytearray(fcntl.ioctl(ctl.fileno(), 0x8913, struct.pack("16sH22x", b"lo", 0)))
+    struct.pack_into("H", ifr, 16, struct.unpack_from("H", ifr, 16)[0] | 0x1)
+    fcntl.ioctl(ctl.fileno(), 0x8914, bytes(ifr))
+def pipe(client):
+    try:
+        with client, socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as upstream:
+            upstream.connect(sock_path)
+            peers = [client, upstream]
+            while True:
+                readable, _, _ = select.select(peers, [], [], 15)
+                for source in readable:
+                    data = source.recv(65536)
+                    if not data:
+                        return
+                    (upstream if source is client else client).sendall(data)
+    except OSError:
+        pass
+def serve(listener):
+    while True:
+        try:
+            conn, _ = listener.accept()
+        except OSError:
+            return
+        threading.Thread(target=pipe, args=(conn,), daemon=True).start()
+for port in ports:
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", int(port)))
+    listener.listen(16)
+    threading.Thread(target=serve, args=(listener,), daemon=True).start()
+raise SystemExit(subprocess.call(cmd))
+"""
 
 
 def verification_python(root, configured=None):
@@ -130,9 +167,12 @@ def command_for(check, root, *, python=None):
     raise CodexwrightError("invalid_check", "Unknown executable check")
 
 
-def sandbox_command(argv, root, temporary, *, runtime_home=None, model_ports=None, python_roots=None):
+def sandbox_command(argv, root, temporary, *, runtime_home=None, model_ports=None, python_roots=None, relay_socket=None):
     root = Path(root).resolve()
     temporary = Path(temporary).resolve()
+    for port in model_ports or []:
+        if not isinstance(port, int) or not 1 <= port <= 65535:
+            raise CodexwrightError("unsafe_model_endpoint", "The OS sandbox accepts only explicit local relay ports")
     if sys.platform == "darwin":
         permitted = {str(root), str(temporary), str(Path(sys.prefix).resolve()), str(Path(sys.base_prefix).resolve()), str(Path(sys.executable).resolve().parent), "/usr", "/bin", "/sbin", "/System", "/Library", "/dev", *(str(Path(p).resolve()) for p in python_roots or [])}
         exact_reads = " ".join(f"(literal {json.dumps(str(path))})" for path in executable_files(argv[0]))
@@ -147,8 +187,6 @@ def sandbox_command(argv, root, temporary, *, runtime_home=None, model_ports=Non
             profile += '(allow user-preference-read (preference-domain "com.openai.codex"))(allow ipc-posix-shm-read* (ipc-posix-name-prefix "apple.cfprefs."))'
             profile += "(deny file-write* (literal " + json.dumps(str(Path(runtime_home).resolve() / "auth.json")) + "))"
         for port in model_ports or []:
-            if not isinstance(port, int) or not 1 <= port <= 65535:
-                raise CodexwrightError("unsafe_model_endpoint", "The OS sandbox accepts only explicit local relay ports")
             profile += '(allow network-outbound (remote ip "localhost:' + str(port) + '"))'
         for path in denied:
             if not runtime_home or Path(path).resolve() != Path(runtime_home).resolve():
@@ -163,15 +201,41 @@ def sandbox_command(argv, root, temporary, *, runtime_home=None, model_ports=Non
         if not executable:
             raise CodexwrightError("sandbox_unavailable", "Install bubblewrap for independent checks; unsandboxed execution is never used")
         bindings = [executable, "--die-with-parent", "--unshare-all", "--new-session", "--proc", "/proc", "--dev", "/dev"]
-        for name in {"/usr", "/bin", "/lib", "/lib64", str(Path(sys.prefix).resolve()), str(Path(sys.base_prefix).resolve()), str(root), *(str(Path(p).resolve()) for p in python_roots or [])}:
-            if Path(name).exists():
+        for system_path in ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/alternatives", "/etc/ld.so.cache", "/etc/ssl", "/etc/ca-certificates"):
+            candidate = Path(system_path)
+            if candidate.is_symlink():
+                bindings.extend(["--symlink", os.readlink(candidate), system_path])
+            elif candidate.exists():
+                bindings.extend(["--ro-bind", system_path, system_path])
+        extra_pythons = []
+        for item in python_roots or []:
+            extra_pythons.extend([str(Path(item)), str(Path(item).resolve())])
+        ro_roots = []
+        for name in (sys.prefix, str(Path(sys.prefix).resolve()), sys.base_prefix, str(Path(sys.base_prefix).resolve()), *python_install_roots(sys.executable), *python_install_roots(argv[0]), *extra_pythons, str(root)):
+            if name not in ro_roots and Path(name).exists():
+                ro_roots.append(name)
                 bindings.extend(["--ro-bind", name, name])
+        covered = [Path("/usr"), *(Path(p) for p in ro_roots)]
+        for item in sorted(executable_files(argv[0]), key=str):
+            if item.exists() and not any(item.is_relative_to(base) for base in covered):
+                bindings.extend(["--ro-bind", str(item), str(item)])
         bindings.extend(["--bind", str(temporary), str(temporary), "--chdir", str(root)])
+        if runtime_home:
+            rt = Path(runtime_home).resolve()
+            bindings.extend(["--bind", str(rt), str(rt)])
+            auth = rt / "auth.json"
+            if auth.exists():
+                bindings.extend(["--ro-bind", str(auth), str(auth)])
         empty = temporary / "protected"
         empty.mkdir(exist_ok=True)
         for path in sensitive_paths(root):
-            if path.exists():
+            if path.exists() and (not runtime_home or Path(path).resolve() != Path(runtime_home).resolve()):
                 bindings.extend(["--ro-bind", str(empty) if path.is_dir() else "/dev/null", str(path)])
+        if model_ports and relay_socket and Path(relay_socket).exists():
+            bridge = temporary / "_lo_bridge.py"
+            bridge.write_text(LINUX_LOOPBACK_BRIDGE, encoding="utf-8")
+            bindings.extend(["--cap-add", "CAP_NET_ADMIN", "--bind", str(relay_socket), str(relay_socket)])
+            return [*bindings, sys.executable, "-I", "-B", str(bridge), str(relay_socket), json.dumps(list(model_ports)), "--", *argv]
         return [*bindings, *argv]
     raise CodexwrightError("sandbox_unavailable", "OS-sandboxed deterministic checks are currently supported on macOS and Linux")
 
@@ -195,11 +259,14 @@ def trusted_entrypoint(spec, root, temporary, entrypoint):
 def execute_check(check, root, output, *, runtime_home=None, model_ports=None, python=None, python_roots=None, spec=None, cancel=None):
     check = check if isinstance(check, CheckSpec) else CheckSpec.model_validate(check)
     endpoints = model_ports if check.kind == "codex_smoke" else []
-    with model_network(endpoints) if check.kind == "codex_smoke" else nullcontext(([], {})) as (ports, proxy):
-        return _execute_check(check, root, output, runtime_home=runtime_home, model_ports=ports, model_proxy=proxy, model_endpoints=endpoints, python=python, python_roots=python_roots, spec=spec, cancel=cancel)
+    relay_context = tempfile.TemporaryDirectory(prefix="codexwright-relay-") if check.kind == "codex_smoke" and endpoints and sys.platform.startswith("linux") else nullcontext(None)
+    with relay_context as relay_dir:
+        relay_socket = str(Path(relay_dir) / "relay.sock") if relay_dir else None
+        with model_network(endpoints, unix_socket=relay_socket) if check.kind == "codex_smoke" else nullcontext(([], {})) as (ports, proxy):
+            return _execute_check(check, root, output, runtime_home=runtime_home, model_ports=ports, model_proxy=proxy, model_endpoints=endpoints, python=python, python_roots=python_roots, spec=spec, cancel=cancel, relay_socket=relay_socket)
 
 
-def _execute_check(check, root, output, *, runtime_home=None, model_ports=None, model_proxy=None, model_endpoints=None, python=None, python_roots=None, spec=None, cancel=None):
+def _execute_check(check, root, output, *, runtime_home=None, model_ports=None, model_proxy=None, model_endpoints=None, python=None, python_roots=None, spec=None, cancel=None, relay_socket=None):
     check = check if isinstance(check, CheckSpec) else CheckSpec.model_validate(check)
     root = Path(root).resolve()
     output = Path(output)
@@ -263,7 +330,7 @@ def _execute_check(check, root, output, *, runtime_home=None, model_ports=None, 
                 record["execution"] = "verified_package_template_with_sandboxed_project_tools"
                 record["execution_python"] = sys.executable
             else:
-                wrapped = sandbox_command(argv, root, temporary, runtime_home=check_runtime_home, model_ports=check_model_ports, python_roots=python_roots)
+                wrapped = sandbox_command(argv, root, temporary, runtime_home=check_runtime_home, model_ports=check_model_ports, python_roots=python_roots, relay_socket=relay_socket if check.kind == "codex_smoke" else None)
             process = subprocess.Popen(wrapped, cwd=root, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
             stdout, error = bounded_output(process, timeout=check.timeout_seconds, cancel=cancel)
             if error == "cancelled":

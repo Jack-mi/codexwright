@@ -15,9 +15,9 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations, CallToolResult, TextContent
 
 if __package__:
-    from .execution import bounded_output, sensitive_paths
+    from .execution import bounded_output, executable_files, python_install_roots, sensitive_paths
 else:
-    from execution import bounded_output, sensitive_paths
+    from execution import bounded_output, executable_files, python_install_roots, sensitive_paths
 
 ROOT = Path(__file__).resolve().parent
 SPEC = json.loads((ROOT / "architecture.json").read_text())
@@ -39,9 +39,21 @@ def sandbox(command, temporary, write=False):
         return ["/usr/bin/sandbox-exec", "-f", str(file), *command]
     if sys.platform.startswith("linux") and shutil.which("bwrap"):
         args = [shutil.which("bwrap"), "--die-with-parent", "--unshare-all", "--new-session", "--proc", "/proc", "--dev", "/dev"]
-        for root in {"/usr", "/bin", "/lib", "/lib64", str(Path(sys.prefix).resolve()), str(Path(sys.base_prefix).resolve()), str(ROOT)}:
-            if Path(root).exists():
-                args += ["--ro-bind", root, root]
+        for system_path in ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/alternatives", "/etc/ld.so.cache", "/etc/ssl", "/etc/ca-certificates"):
+            candidate = Path(system_path)
+            if candidate.is_symlink():
+                args += ["--symlink", os.readlink(candidate), system_path]
+            elif candidate.exists():
+                args += ["--ro-bind", system_path, system_path]
+        ro_roots = []
+        for item in (sys.prefix, str(Path(sys.prefix).resolve()), sys.base_prefix, str(Path(sys.base_prefix).resolve()), *python_install_roots(sys.executable), *python_install_roots(command[0]), str(ROOT.resolve())):
+            if item not in ro_roots and Path(item).exists():
+                ro_roots.append(item)
+                args += ["--ro-bind", item, item]
+        covered = [Path("/usr"), *(Path(p) for p in ro_roots)]
+        for item in sorted(executable_files(command[0]), key=str):
+            if item.exists() and not any(item.is_relative_to(base) for base in covered):
+                args += ["--ro-bind", str(item), str(item)]
         args += ["--bind", temporary, temporary, "--chdir", str(ROOT)]
         if write:
             for root in SPEC["controls"]["write_roots"]:

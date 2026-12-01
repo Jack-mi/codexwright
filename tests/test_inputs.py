@@ -86,10 +86,12 @@ def test_pdf_extraction_caps_output_before_completion(tmp_path, monkeypatch):
     root.mkdir()
     (root / "input.pdf").write_bytes(b"%PDF-1.4\n")
     binary = tmp_path / "pdftotext"
+    import shutil
     import sys
     binary.write_text("#!" + sys.executable + "\nimport sys,time\nsys.stdout.write('x'*3000000)\nsys.stdout.flush()\ntime.sleep(60)\n")
     binary.chmod(0o755)
-    monkeypatch.setattr("shutil.which", lambda command: str(binary) if command == "pdftotext" else None)
+    original_which = shutil.which
+    monkeypatch.setattr("shutil.which", lambda command: str(binary) if command == "pdftotext" else original_which(command))
     with pytest.raises(Exception, match="PDF extraction failed or exceeded limits"):
         normalize_materials([Material(kind="file", path="input.pdf")], root, tmp_path / "stage")
 

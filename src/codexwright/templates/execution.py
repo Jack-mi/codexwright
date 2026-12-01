@@ -88,8 +88,9 @@ def bounded_output(process, *, timeout, max_bytes=1000000, cancel=None):
 def executable_files(command):
     import shutil
 
-    path = Path(shutil.which(command) or command).resolve(strict=True)
-    files = {path}
+    raw = Path(shutil.which(command) or command)
+    path = raw.resolve(strict=True)
+    files = {path, Path(os.path.abspath(raw))}
     if os.uname().sysname == "Darwin":
         pending = [path]
         runpaths = []
@@ -127,7 +128,43 @@ def executable_files(command):
                         pending.append(dependency)
             if len(files) > 100:
                 raise RuntimeError("Executable dependency discovery exceeded its bound")
+    elif os.uname().sysname == "Linux" and shutil.which("ldd"):
+        process = subprocess.Popen([shutil.which("ldd"), str(path)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+        output, error = bounded_output(process, timeout=10, max_bytes=500000)
+        if not error and process.returncode == 0:
+            for line in output.decode(errors="replace").splitlines():
+                parts = line.strip().split()
+                candidates = [parts[2]] if len(parts) >= 3 and parts[1] == "=>" else ([parts[0]] if parts and parts[0].startswith("/") else [])
+                for item in candidates:
+                    dep = Path(item)
+                    if dep.is_file():
+                        files.add(dep)
+                        files.add(dep.resolve())
+                    if len(files) > 100:
+                        raise RuntimeError("Executable dependency discovery exceeded its bound")
     return files
+
+
+def python_install_roots(executable):
+    roots = []
+    current = Path(os.path.abspath(executable))
+    seen = set()
+    for _ in range(8):
+        key = str(current)
+        if key in seen:
+            break
+        seen.add(key)
+        if current.parent.name == "bin":
+            prefix = current.parent.parent
+            if prefix not in {Path("/"), Path("/usr"), Path.home()} and (prefix / "lib").exists():
+                for candidate in (prefix, prefix.resolve()):
+                    if str(candidate) not in roots and candidate.exists():
+                        roots.append(str(candidate))
+        if not current.is_symlink():
+            break
+        target = os.readlink(current)
+        current = Path(os.path.normpath(os.path.join(str(current.parent), target)))
+    return roots
 
 
 def safe_tool_path(root, value):

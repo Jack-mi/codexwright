@@ -1,6 +1,7 @@
 """A request-scoped CONNECT relay to pinned model endpoints, never an open proxy."""
 
 import ipaddress
+import os
 import re
 import select
 import socket
@@ -8,12 +9,13 @@ import socketserver
 import threading
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 from .errors import CodexwrightError
 
 
 @contextmanager
-def model_network(endpoints):
+def model_network(endpoints, *, unix_socket=None):
     ports, destinations = [], {}
     for item in endpoints or []:
         if type(item) is int and 1 <= item <= 65535:
@@ -134,6 +136,46 @@ def model_network(endpoints):
     server = Relay(("127.0.0.1", 0), Tunnel)
     thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=0.05), daemon=True)
     thread.start()
+    unix_server = None
+    unix_thread = None
+    if unix_socket and hasattr(socketserver, "ThreadingUnixStreamServer"):
+        class UnixRelay(socketserver.ThreadingUnixStreamServer):
+            def __init__(self, path, handler):
+                self.lock = server.lock
+                self.stopped = server.stopped
+                self.clients = server.clients
+                self.upstreams = server.upstreams
+                super().__init__(str(path), handler)
+
+            def process_request(self, request, client_address):
+                with self.lock:
+                    if self.stopped.is_set() or len(self.clients) >= 16:
+                        self.shutdown_request(request)
+                        return
+                    self.clients.add(request)
+                try:
+                    super().process_request(request, client_address)
+                except BaseException:
+                    with self.lock:
+                        self.clients.discard(request)
+                    raise
+
+            def process_request_thread(self, request, client_address):
+                try:
+                    super().process_request_thread(request, client_address)
+                finally:
+                    with self.lock:
+                        self.clients.discard(request)
+
+            def handle_error(self, request, client_address):
+                pass
+
+        unix_path = Path(unix_socket)
+        unix_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        unix_server = UnixRelay(unix_path, Tunnel)
+        os.chmod(unix_path, 0o600)
+        unix_thread = threading.Thread(target=lambda: unix_server.serve_forever(poll_interval=0.05), daemon=True)
+        unix_thread.start()
     port = server.server_address[1]
     proxy = f"http://127.0.0.1:{port}"
     try:
@@ -141,6 +183,8 @@ def model_network(endpoints):
     finally:
         server.stopped.set()
         server.shutdown()
+        if unix_server is not None:
+            unix_server.shutdown()
         with server.lock:
             connections = list(server.clients | server.upstreams)
         for connection in connections:
@@ -150,3 +194,10 @@ def model_network(endpoints):
                 pass
         server.server_close()
         thread.join(timeout=2)
+        if unix_server is not None:
+            unix_server.server_close()
+            unix_thread.join(timeout=2)
+            try:
+                Path(unix_socket).unlink(missing_ok=True)
+            except OSError:
+                pass
