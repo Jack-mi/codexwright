@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/promotion/codexwright-logo.svg" alt="codexwright logo" width="128">
+</p>
+
 # codexwright
 
 [![CI](https://github.com/Jack-mi/codexwright/actions/workflows/test.yml/badge.svg)](https://github.com/Jack-mi/codexwright/actions/workflows/test.yml)
