@@ -333,6 +333,7 @@ def _execute_check(check, root, output, *, runtime_home=None, model_ports=None, 
                 wrapped = sandbox_command(argv, root, temporary, runtime_home=check_runtime_home, model_ports=check_model_ports, python_roots=python_roots, relay_socket=relay_socket if check.kind == "codex_smoke" else None)
             process = subprocess.Popen(wrapped, cwd=root, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
             stdout, error = bounded_output(process, timeout=check.timeout_seconds, cancel=cancel)
+            text = stdout.decode("utf-8", errors="replace")
             if error == "cancelled":
                 record["status"] = "blocked"
                 record["error"] = {"code": "check_cancelled", "message": "Verification process group was stopped after cancellation"}
@@ -343,12 +344,11 @@ def _execute_check(check, root, output, *, runtime_home=None, model_ports=None, 
                 record["error"] = {"code": "output_limit", "message": "Check output exceeded evidence limit"}
                 record["status"] = "failed"
             else:
-                text = stdout.decode("utf-8", errors="replace")
                 if has_secret(text):
                     text = "[REDACTED: secret-like command output]"
                     record["status"] = "failed"
                     record["error"] = {"code": "secret_detected", "message": "Secret-like output rejected"}
-                record["output"] = text
+            record["output"] = text
             record["argv"] = argv
             record["exit_code"] = process.returncode
             if not record.get("error"):
