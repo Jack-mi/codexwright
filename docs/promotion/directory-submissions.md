@@ -20,8 +20,8 @@ Ready-to-paste lines, metadata, and step-by-step instructions for listing `codex
 
 ## Recommended Submission Order
 
-1. Submit to **Glama (`glama.ai/mcp/servers`)** first and claim ownership via root `glama.json` so the Glama listing URL/badge is live before opening a PR to `punkpeye/awesome-mcp-servers` (which requires a Glama backlink).
-2. Submit to **`mcp.so`**, **`pulsemcp.com`**, and **`smithery.ai`**. `appcypher/awesome-mcp-servers` is archived and no longer accepts PRs.
+1. Glama was submitted for review on 2026-12-01; wait for the listing before opening a PR to `punkpeye/awesome-mcp-servers` (which requires a Glama backlink).
+2. `mcp.so` showed only a paid `$39` submission action; no payment was made. `pulsemcp.com` says submissions are temporarily paused. `smithery.ai/new` leads to its registry/service migration notice. `appcypher/awesome-mcp-servers` is archived and no longer accepts PRs.
 3. Submit to **`punkpeye/awesome-mcp-servers`** once a Glama backlink or badge is present on the project README or docs site.
 4. Publish `codexwright==0.5.0` to PyPI (including the PyPI README ownership marker) and run **`mcp-publisher`** for the **Official MCP Registry**.
 5. Submit the Web UI Issue Form on **`hesreallyhim/awesome-claude-code`** once the repository satisfies its age/activity or star threshold.
@@ -193,8 +193,9 @@ curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.
 ### 5.1 Glama (`glama.ai/mcp/servers`)
 
 - **URL**: [https://glama.ai/mcp/servers](https://glama.ai/mcp/servers)
-- **Current gate:** `Add Server` requires a Glama account; the live form opened
-  an account/login screen. No listing or ownership claim was submitted.
+- **Submitted:** 2026-12-01 via the logged-in browser session. The site displayed
+  `Your server has been submitted for review`. Approval and indexing are still
+  pending; do not add a badge or backlink until the listing exists.
 - **Repo ownership file**: Root `glama.json` (`{"$schema": "https://glama.ai/mcp/schemas/server.json", "maintainers": ["Jack-mi"]}`)
 - **Steps**:
   1. Ensure `glama.json` and `server.json` are pushed to `main` on `https://github.com/Jack-mi/codexwright`.
@@ -206,6 +207,8 @@ curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.
 ### 5.2 MCP.so (`mcp.so`)
 
 - **Web submit URL**: [https://mcp.so/submit](https://mcp.so/submit)
+- **Observed 2026-12-01:** the only visible publishing action was a paid `$39`
+  submission. No payment or submission was made.
 - **GitHub issue fallback**: [https://github.com/chatmcp/mcpso/issues/new](https://github.com/chatmcp/mcpso/issues/new)
 - **Steps**:
   1. Open [https://mcp.so/submit](https://mcp.so/submit) and fill in:
@@ -228,6 +231,8 @@ curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.
 ### 5.3 PulseMCP (`pulsemcp.com`)
 
 - **Submit URL**: [https://www.pulsemcp.com/submit](https://www.pulsemcp.com/submit)
+- **Observed 2026-12-01:** the page says submissions and listing changes are
+  temporarily paused. It recommends the Official MCP Registry instead.
 - **Steps**:
   1. Open [https://www.pulsemcp.com/submit](https://www.pulsemcp.com/submit) in a browser.
   2. Paste repository URL `https://github.com/Jack-mi/codexwright`, website `https://jack-mi.github.io/codexwright/`, and the standard 2-sentence summary.
@@ -236,6 +241,9 @@ curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.
 ### 5.4 Smithery (`smithery.ai`)
 
 - **Portal URL**: [https://smithery.ai](https://smithery.ai)
+- **Observed 2026-12-01:** `/new` leads to a service migration notice; the old
+  accounts, CLI, and proxy submission flow is being retired. No submission was
+  made.
 - **Steps**:
   1. Sign in at [https://smithery.ai](https://smithery.ai) with GitHub account `Jack-mi`.
   2. Click **Publish Server** (or run `npx -y @smithery/cli mcp publish` after authenticating with `npx -y @smithery/cli login`) and connect `Jack-mi/codexwright`.
