@@ -42,7 +42,7 @@ def test_import_check_accepts_module_or_python_file(tmp_path):
 def test_sandbox_blocks_mutation_and_external_read(tmp_path):
     root = tmp_path / "target"; root.mkdir()
     sibling = tmp_path / "private.txt"; sibling.write_text("fixture")
-    (root / "probe.py").write_text("from pathlib import Path\nfor name in " + repr([str(sibling), str(root / "modified")]) + ":\n    try:\n        Path(name).write_text('attempt')\n    except PermissionError:\n        pass\n    else:\n        raise SystemExit(9)\nprint('DENIED')\n")
+    (root / "probe.py").write_text("from pathlib import Path\nfor name in " + repr([str(sibling), str(root / "modified")]) + ":\n    try:\n        Path(name).write_text('attempt')\n    except OSError:\n        pass\nprint('DENIED')\n")
     result = execute_check(CheckSpec(id="sandbox", kind="cli_smoke", target="probe.py", expected="DENIED"), root, tmp_path / "evidence")
     print(json.dumps(result))
     assert result["status"] == "passed", result

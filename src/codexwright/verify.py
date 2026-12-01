@@ -22,13 +22,9 @@ from .templates.execution import bounded_output, executable_files, python_instal
 from .store import atomic_json
 from .workspace import FRAMEWORKS, file_hash, has_secret, relative_file, snapshot
 
-LINUX_LOOPBACK_BRIDGE = """import fcntl, json, select, socket, struct, subprocess, sys, threading
+LINUX_LOOPBACK_BRIDGE = """import json, select, socket, subprocess, sys, threading
 sock_path, ports = sys.argv[1], json.loads(sys.argv[2])
 cmd = sys.argv[4:]
-with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ctl:
-    ifr = bytearray(fcntl.ioctl(ctl.fileno(), 0x8913, struct.pack("16sH22x", b"lo", 0)))
-    struct.pack_into("H", ifr, 16, struct.unpack_from("H", ifr, 16)[0] | 0x1)
-    fcntl.ioctl(ctl.fileno(), 0x8914, bytes(ifr))
 def pipe(client):
     try:
         with client, socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as upstream:
@@ -234,7 +230,7 @@ def sandbox_command(argv, root, temporary, *, runtime_home=None, model_ports=Non
         if model_ports and relay_socket and Path(relay_socket).exists():
             bridge = temporary / "_lo_bridge.py"
             bridge.write_text(LINUX_LOOPBACK_BRIDGE, encoding="utf-8")
-            bindings.extend(["--cap-add", "CAP_NET_ADMIN", "--bind", str(relay_socket), str(relay_socket)])
+            bindings.extend(["--bind", str(relay_socket), str(relay_socket)])
             return [*bindings, sys.executable, "-I", "-B", str(bridge), str(relay_socket), json.dumps(list(model_ports)), "--", *argv]
         return [*bindings, *argv]
     raise CodexwrightError("sandbox_unavailable", "OS-sandboxed deterministic checks are currently supported on macOS and Linux")
