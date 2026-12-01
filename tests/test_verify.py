@@ -44,7 +44,6 @@ def test_sandbox_blocks_mutation_and_external_read(tmp_path):
     sibling = tmp_path / "private.txt"; sibling.write_text("fixture")
     (root / "probe.py").write_text("from pathlib import Path\nfor name in " + repr([str(sibling), str(root / "modified")]) + ":\n    try:\n        Path(name).write_text('attempt')\n    except OSError:\n        pass\nprint('DENIED')\n")
     result = execute_check(CheckSpec(id="sandbox", kind="cli_smoke", target="probe.py", expected="DENIED"), root, tmp_path / "evidence")
-    print(json.dumps(result))
     assert result["status"] == "passed", result
     assert sibling.read_text() == "fixture" and not (root / "modified").exists()
 
@@ -114,7 +113,6 @@ print(json.dumps({"relay": "passed", "undeclared": "denied", "direct": "denied"}
     expected = {"relay": "passed", "undeclared": "denied", "direct": "denied"}
     receipt = execute_check(CheckSpec(id="relay", kind="codex_smoke", target="probe.py", expected_json=expected), root, tmp_path / "evidence", model_ports=pins)
     thread.join(timeout=2)
-    print(json.dumps(receipt))
     assert not thread.is_alive()
     assert receipt["status"] == "passed", receipt
     assert json.loads(receipt["output"]) == expected

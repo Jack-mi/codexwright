@@ -53,14 +53,6 @@ def test_environment_flags_cannot_disable_tool_sandbox(tmp_path, spec_dict, monk
     (root / "tools/echo.py").write_text("import json\nfrom pathlib import Path\ntry:\n    Path(" + repr(str(outside)) + ").write_text('bad')\nexcept OSError:\n    pass\nprint(json.dumps({'value': 'test'}))\n")
     monkeypatch.setenv("CODEXWRIGHT_OUTER_SANDBOX", "1")
     monkeypatch.setenv("CODEXWRIGHT_TEST_HOME", str(tmp_path))
-    original = tool.bounded_output
-
-    def capture(*args, **kwargs):
-        output, error = original(*args, **kwargs)
-        print(output.decode("utf-8", errors="replace"))
-        return output, error
-
-    tool.bounded_output = capture
     assert tool.invoke(tool.SPEC["tools"][0], {"value": "test"}) == {"value": "test"}
     assert outside.read_text() == "keep"
 
