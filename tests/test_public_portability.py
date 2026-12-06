@@ -12,7 +12,8 @@ def test_readme_is_english_and_uses_sdk_product_name():
     assert not re.search(r"[\u3400-\u4dbf\u4e00-\u9fff]", text)
     assert "Codex Python SDK" not in text and "Python Codex SDK" not in text
     assert "Codex SDK" in text and "docs/product-positioning.md" in text
-    assert text.startswith("# codexwright\n")
+    assert '<h1 align="center">codexwright</h1>' in text
+    assert '<p align="center">' in text.split("<h1")[0]
     assert (ROOT / "docs/product-positioning.md").is_file()
 
 

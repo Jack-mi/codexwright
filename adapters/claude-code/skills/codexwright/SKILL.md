@@ -1,11 +1,11 @@
 ---
 name: codexwright
 description: Use codexwright MCP to analyze, build, edit, migrate, diagnose, refactor or verify an agentic workflow at any project stage from goals, code, diagrams, diffs or traces. Calls the shared Codex SDK service; no builder CLI or hooks.
-version: "0.5.0"
+version: "0.6.0"
 metadata:
   requires:
     bins: [codexwright]
-    codexwright: ">=0.5.0"
+    codexwright: ">=0.6.0"
     mcp_tools: [codexwright_preflight, codexwright_login, codexwright_register, codexwright_import, codexwright_invoke, codexwright_read, codexwright_status, codexwright_apply, codexwright_verify, codexwright_recover]
 ---
 
@@ -62,7 +62,7 @@ Use the repository bootstrap script to install a private builder environment onc
 
 Run `codexwright info` and compare the reported skill version with this file's frontmatter `version`. If they differ, run `codexwright update` to refresh the installed skill.
 
-## Four short recipes (0.5.0)
+## Four short recipes (0.6.0)
 
 - First request: preflight, register the selected project, then invoke `{"envelope":{"workspace_id":"ws_ID","goal":"Inspect this workflow","operation":"analyze","idempotency_key":"inspect-v1"}}`. Check the reported approval/login capabilities before promising application.
 - Follow-up: invoke with the same `workspace_id` and `session_id`, a new goal and a new logical `idempotency_key`. A key identifies exact input, not a conversation; do not reuse it after changing the goal or materials.

@@ -1,3 +1,5 @@
+<!-- sources: src/codexwright/runtime.py, src/codexwright/service.py, src/codexwright/contracts.py, src/codexwright/templates/run_workflow.py -->
+
 # Codex Harness Capabilities
 
 Checked 2026-11-15 against the installed public `openai-codex` 0.167.0 API,

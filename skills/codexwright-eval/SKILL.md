@@ -1,11 +1,11 @@
 ---
 name: codexwright-eval
 description: Evaluate a generated Codex SDK workflow with codexwright. Covers the eval dataset schema, mas eval, mas compare, thresholds, generated CI and current limits.
-version: "0.5.0"
+version: "0.6.0"
 metadata:
   requires:
     bins: [codexwright]
-    codexwright: ">=0.5.0"
+    codexwright: ">=0.6.0"
     mcp_tools: [codexwright_invoke, codexwright_read, codexwright_status]
 ---
 

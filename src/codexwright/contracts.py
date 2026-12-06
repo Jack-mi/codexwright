@@ -195,17 +195,45 @@ class CheckSpec(Contract):
     expected_json: Any = None
 
 
+AdversarialClassName = Literal[
+    "malformed_input",
+    "prompt_injection",
+    "cancel_resume",
+    "stale_state",
+    "dirty_worktree",
+    "hung_command",
+    "flaky_test",
+    "misleading_success_output",
+    "repeated_interruption",
+]
+
+
+class AdversarialClassSpec(Contract):
+    name: AdversarialClassName
+    applies: bool
+    trigger: Text
+    probe: Text
+
+
 class VerificationSpec(Contract):
     checks: list[CheckSpec] = Field(min_length=1)
     independent_review: bool = False
     eval_cases: list[str] = Field(default_factory=list)
     required_evidence: list[str] = Field(default_factory=lambda: ["command exit status", "artifact hashes", "requirement coverage"])
     python: str | None = Field(default=None, max_length=4096)
+    adversarial_classes: list[AdversarialClassSpec] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def portable_environment(self):
         if self.python:
             safe_relative(self.python)
+        return self
+
+    @model_validator(mode="after")
+    def unique_adversarial_classes(self):
+        names = [item.name for item in self.adversarial_classes]
+        if len(names) != len(set(names)):
+            raise ValueError("Duplicate adversarial class declaration")
         return self
 
 

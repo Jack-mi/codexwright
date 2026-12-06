@@ -418,7 +418,7 @@ def verify_project(spec, root, output, *, runtime_home=None, model_ports=None, d
         status = "blocked"
     else:
         status = "failed"
-    report = {"status": status, "checks": records, "spec_revision": spec.revision, "snapshot": snapshot(root)["sha256"], "semantic_review": None, "skills": skills}
+    report = {"status": status, "checks": records, "spec_revision": spec.revision, "snapshot": snapshot(root)["sha256"], "semantic_review": None, "skills": skills, "adversarial_classes": [{"name": item.name, "applies": item.applies, "trigger": item.trigger, "probe": item.probe, "status": "declared"} for item in spec.verification.adversarial_classes]}
     if not defer_live and skills and status == "passed":
         observed = {}
         for record in records:

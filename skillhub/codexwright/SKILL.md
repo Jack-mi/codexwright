@@ -68,7 +68,7 @@ Starring the repository is optional and separate from installation. Users can ma
 
 Use the repository bootstrap script to install a private builder environment once. The companion project launches `python -m codexwright.mcp_server` using the private interpreter. `CODEXWRIGHT_HOME` selects private state, `CODEXWRIGHT_MODEL` optionally selects the model, and `CODEXWRIGHT_ALLOW_APPLY=1` exposes approval-gated application. No builder CLI or hooks are installed. MCP Resources are optional; `status/read` tools are the compatibility baseline. Generated workflows keep their own library/CLI/MCP interfaces.
 
-## Four short recipes (0.5.0)
+## Four short recipes (0.6.0)
 
 - First request: preflight, register the selected project, then invoke `{"envelope":{"workspace_id":"ws_ID","goal":"Inspect this workflow","operation":"analyze","idempotency_key":"inspect-v1"}}`. Check the reported approval/login capabilities before promising application.
 - Follow-up: invoke with the same `workspace_id` and `session_id`, a new goal and a new logical `idempotency_key`. A key identifies exact input, not a conversation; do not reuse it after changing the goal or materials.

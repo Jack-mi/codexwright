@@ -1,11 +1,11 @@
 ---
 name: codexwright-build
 description: Build, edit, migrate, refactor or diagnose a Codex SDK workflow with codexwright. Covers exact proposal review, scoped application and recovery.
-version: "0.5.0"
+version: "0.6.0"
 metadata:
   requires:
     bins: [codexwright]
-    codexwright: ">=0.5.0"
+    codexwright: ">=0.6.0"
     mcp_tools: [codexwright_preflight, codexwright_register, codexwright_import, codexwright_invoke, codexwright_read, codexwright_status, codexwright_apply, codexwright_verify, codexwright_recover]
 ---
 

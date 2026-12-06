@@ -8,7 +8,7 @@ title: codexwright
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   "name": "codexwright",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Skill-guided local MCP architect and builder for designing, migrating, evaluating, and evolving standalone agentic workflows on the Codex SDK with exact human-approved diffs.",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
   "programmingLanguage": "Python",
@@ -146,7 +146,7 @@ Each guide has an executable golden case under `examples/migrations/`.
 - [LLM index (`llms.txt`)](llms.txt):
   machine-readable documentation index for agents and crawlers.
 - [Changelog](https://github.com/Jack-mi/codexwright/blob/main/CHANGELOG.md):
-  version 0.5.0 summary and 0.2.0-0.4.1 release history.
+  version 0.6.0 summary and 0.2.0-0.4.1 release history.
 
 ## FAQ
 
@@ -162,4 +162,4 @@ No. Host adapters in Codex, Claude Code, OpenCode, or any stdio MCP client only 
 ### When should I migrate from CrewAI or LangGraph?
 Migrate when your workflow's value is captured by an observable input/output contract and you want Codex SDK execution, OS-sandboxed tools, and deterministic verification without maintaining a separate crew or graph runtime. Start with the [CrewAI](migrations/crewai.md), [LangGraph](migrations/langgraph.md), or [Claude Agent SDK](migrations/claude-agent-sdk.md) migration guides.
 
-<footer>Apache-2.0. Current release: 0.5.0. No hosted deployment or PyPI release is implied.</footer>
+<footer>Apache-2.0. Current release: 0.6.0. No hosted deployment or PyPI release is implied.</footer>

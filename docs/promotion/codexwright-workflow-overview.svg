@@ -110,8 +110,8 @@
     <circle cx="934" cy="1028" r="40" fill="url(#brand)"/>
     <text x="934" y="1040" text-anchor="middle" class="white" font-size="32" font-weight="700">3</text>
     <text x="1010" y="1010" class="navy" font-size="32" font-weight="700">VERIFY &amp; APPLY</text>
-    <text x="1010" y="1048" class="muted detail">Executable checks, real receipts and retained evidence.</text>
-    <text x="1010" y="1080" class="muted detail">Remaining gaps stay visible.</text>
+    <text x="1010" y="1048" class="muted detail">Executable checks, adversarial probes, real receipts.</text>
+    <text x="1010" y="1080" class="muted detail">Unmet work stays visible; stale runs recover.</text>
   </g>
 
   <!-- Generated workflow -->

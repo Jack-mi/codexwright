@@ -8,7 +8,8 @@
     "spec_revision",
     "snapshot",
     "semantic_review",
-    "skills"
+    "skills",
+    "adversarial_classes"
   ],
   "properties": {
     "status": {
@@ -50,6 +51,19 @@
       "type": "array",
       "items": {
         "type": "object"
+      }
+    },
+    "adversarial_classes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "applies",
+          "trigger",
+          "probe",
+          "status"
+        ]
       }
     }
   }

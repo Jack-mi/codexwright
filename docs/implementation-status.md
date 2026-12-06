@@ -36,6 +36,10 @@ The README is English-only; implementation language appears only where needed
 for installation or technical compatibility.
 
 
+## 0.6.0 Evidence-Bound Orchestration
+
+Version 0.6.0 moves several orchestration principles from prompt text into contracts, templates and tests. The generated template now normalizes failure signatures, stops a packet when a signature repeats, accumulates attempts across resume, and records `blocked_by` plus `root_cause` for blocked packets. `ArchitectureSpec` gained `verification.adversarial_classes`; the verification report declares each class and an independent review must cover every declared class with evidence or a not-applicable reason. A declared model outside the runtime catalog fails the operation with `model_unavailable`. A `running` run whose owner process is gone is marked abandoned and reconciled instead of refused. Parallel write agents stay rejected and no verification-depth tier was added. The generated template changed, so candidates prepared under 0.5.0 for `new` or `migrate` targets must be prepared again; existing checkpoints still resume and verify.
+
 ## 0.5.0 Codexwright Rename
 
 The distribution, Python import package, plugin, Skills, MCP server/tools/resources and host configuration now use `codexwright`. Version 0.5.0 is a public-contract migration, not a claim that historical 0.2-0.4 evidence tested the new identifiers. Existing builder state remains reachable through the legacy state-directory and `BUILD_MAS_HOME` fallbacks. See [the rename and migration guide](codexwright-migration.md).

@@ -2,11 +2,13 @@
   <img src="docs/promotion/codexwright-logo.svg" alt="codexwright logo" width="128">
 </p>
 
-# codexwright
+<h1 align="center">codexwright</h1>
 
-[![CI](https://github.com/Jack-mi/codexwright/actions/workflows/test.yml/badge.svg)](https://github.com/Jack-mi/codexwright/actions/workflows/test.yml)
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0b6b57)](https://jack-mi.github.io/codexwright/)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/Jack-mi/codexwright/actions/workflows/test.yml"><img src="https://github.com/Jack-mi/codexwright/actions/workflows/test.yml/badge.svg" alt="CI"></a>
+  <a href="https://jack-mi.github.io/codexwright/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-0b6b57" alt="Docs"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+</p>
 
 ![codexwright overview: materials to design and build, human-reviewed changes, verification-gated application, and a standalone Codex SDK workflow](docs/promotion/codexwright-workflow-overview.png)
 
@@ -16,7 +18,9 @@ Turning a goal, existing repository, diagram, failing trace, or legacy agent fra
 
 `codexwright` follows a **single-Agent-first** architecture policy: it selects the smallest sufficient mix of one Agent, reusable Skills, bounded tools, or ordinary code, adding multi-Agent threads only when justified. `codexwright_invoke` stages and verifies an exact diff proposal without touching your files; `codexwright_apply` writes only after page-by-page human approval via MCP form elicitation or `codexwright review`. The output is a **standalone Codex SDK package** (library, `mas` CLI, and task-level MCP server) with zero runtime dependency on `codexwright`.
 
-`0.5.0` | Codex SDK/runtime `0.167.0` | Python 3.10+ | Apache-2.0
+Verification is evidence-bound rather than claim-bound: declared models must exist in the runtime catalog, applicable adversarial classes must be probed with evidence, a repeated failure signature stops a packet instead of burning its retries, and blocked work names the dependency that stopped it. A run whose owner process is gone is recovered instead of refused.
+
+`0.6.0` | Codex SDK/runtime `0.167.0` | Python 3.10+ | Apache-2.0
 
 ## When To Use codexwright
 
@@ -117,9 +121,11 @@ Adapters share one builder and do not replace the Codex SDK runtime or weaken ap
 
 ## Status And Limits
 
-The local macOS suite reports 336 passed, 2 skipped, and six example subtests. GitHub Actions passes the full Ubuntu/macOS matrix, installed-wheel check, and generated Docker build (run `46565474239`). Not yet verified: real human approval/login on every host and the live model edit cases. PyPI and marketplace packages are not published. Telemetry is opt-in and off by default ([Telemetry](docs/telemetry.md)).
+The local macOS suite reports 344 passed, 2 skipped, and six example subtests; two further checks need a verification interpreter that carries pytest and the package-owned MCP runner. GitHub Actions passes the full Ubuntu/macOS matrix, installed-wheel check, and generated Docker build (run `46565474239`). Not yet verified: real human approval/login on every host and the live model edit cases. PyPI and marketplace packages are not published. Telemetry is opt-in and off by default ([Telemetry](docs/telemetry.md)).
 
 Boundary: exact proposal, scope, revision, snapshot, and one-use human approval. Generated SDK state is private; checks and tools are OS-sandboxed; unknown outcomes are reconciled, never replayed. See [Implementation status](docs/implementation-status.md) and [Product positioning](docs/product-positioning.md).
+
+`0.6.0` changes the generated workflow template. Candidates prepared under `0.5.0` for `new` or `migrate` targets fail the host structure check and must be prepared again; existing checkpoints still resume and verify.
 
 ## FAQ
 
@@ -147,7 +153,7 @@ Migrate when your workflow's value is captured by an observable input/output con
 | [Extensions](docs/extensions.md) | Bounded metrics, deploy declarations, version negotiation |
 | [Commissioning](docs/commissioning.md) | Manual host approval/login matrix |
 | [Release](docs/release.md) | PyPI trusted-publishing checklist |
-| [CHANGELOG](CHANGELOG.md) | Release notes for 0.5.0 and 0.2.0-0.4.1 history |
+| [CHANGELOG](CHANGELOG.md) | Release notes for 0.6.0, 0.5.0 and 0.2.0-0.4.1 history |
 
 ## Development
 

@@ -64,7 +64,7 @@ modules you have read and trust.
 {
   "schema_version": "1.0",
   "builder": "codexwright",
-  "builder_version": "0.5.0",
+  "builder_version": "0.6.0",
   "spec_schema_version": "1.0",
   "created_at": "2026-01-01T00:00:00Z"
 }

@@ -45,6 +45,26 @@ class MetricFailure(ValueError):
     """A project-local eval metric broke its contract."""
 
 
+SIGNATURE_PATTERNS = (
+    (re.compile(r"/(?:tmp|var|private|Users|home)/[^\s\"',;:()\[\]{}]+"), "<path>"),
+    (re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"), "<uuid>"),
+    (re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"), "<ts>"),
+    (re.compile(r"\b\d{10,13}\b"), "<ts>"),
+    (re.compile(r"\b(?:pid|process)[ =:]*\d+", re.IGNORECASE), "<pid>"),
+    (re.compile(r"\b\d+(?:\.\d+)?\s*(?:ms|milliseconds?|s|seconds?|m|minutes?)\b", re.IGNORECASE), "<dur>"),
+    (re.compile(r"\b[0-9a-fA-F]{8,}\b"), "<hex>"),
+)
+
+
+def failure_signature(value):
+    """Volatile values must not make two identical failures look different."""
+    text = str(value or "")
+    for pattern, replacement in SIGNATURE_PATTERNS:
+        text = pattern.sub(replacement, text)
+    line = next((item.strip() for item in text.splitlines() if item.strip()), "")
+    return re.sub(r"\s+", " ", line)[:200]
+
+
 def parse_schema_version(value):
     match = re.fullmatch(r"(\d+)\.(\d+)", str(value))
     if not match:
@@ -906,7 +926,16 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                     else:
                         value = skill_inputs
                     last_error = None
-                    for attempt in range(packet.get("retries", 0) + 1):
+                    record = state["packets"][packet["id"]]
+                    attempts = int(record.get("attempts") or 0)
+                    signatures = list(record.get("failure_signatures") or [])
+                    allowed = packet.get("retries", 0) + 1
+                    if attempts >= allowed:
+                        state["packets"][packet["id"]] = {**record, "stop_reason": "retry_budget_exhausted"}
+                        save()
+                        raise RuntimeError("Retry budget already exhausted across resume after " + str(attempts) + " attempts")
+                    while attempts < allowed:
+                        attempts += 1
                         try:
                             output, receipt = await turn(thread, value, packet["output_schema"], agent["timeout_seconds"], packet)
                             accept(packet, output, request)
@@ -919,13 +948,23 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                             tool_receipts = validated_tool_receipts(items, permitted)
                             compactions = [{"id": data.get("id"), "turn_id": receipt.id} for raw in items if (data := item_data(raw)).get("type") == "contextCompaction"]
                             previous = state["packets"][packet["id"]]
-                            return {**({"usage_unmeasured": True} if previous.get("usage_unmeasured") else {}), "status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempt + 1, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": tool_receipts, "context_compactions": compactions, "started_at": previous.get("started_at"), "finished_at": previous.get("finished_at"), "tokens": previous.get("tokens", 0)}
+                            return {**({"usage_unmeasured": True} if previous.get("usage_unmeasured") else {}), "status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempts, "failure_signatures": signatures, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": tool_receipts, "context_compactions": compactions, "started_at": previous.get("started_at"), "finished_at": previous.get("finished_at"), "tokens": previous.get("tokens", 0)}
                         except Exception as exc:
                             if not isinstance(exc, (ValueError,)) and "ValidationError" not in type(exc).__name__:
                                 raise
                             if agent["sandbox"] != "read_only" or any(tool["side_effect"] for tool in catalog):
                                 raise RuntimeError("outcome_unknown: Write packet validation failed after execution; automatic retry is forbidden to prevent duplicate side effects") from exc
+                            signature = failure_signature(exc)
+                            signatures.append(signature)
+                            state["packets"][packet["id"]] = {**state["packets"][packet["id"]], "attempts": attempts, "failure_signatures": signatures, "last_error": str(exc)}
+                            save()
                             last_error = exc
+                            if len(signatures) > 1 and signatures[-1] == signatures[-2]:
+                                state["packets"][packet["id"]] = {**state["packets"][packet["id"]], "stop_reason": "repeated_signature"}
+                                save()
+                                raise RuntimeError("Repeated failure signature: " + signature) from exc
+                            if attempts >= allowed:
+                                break
                             value = ExternalMessage(tool_name="validation_feedback", namespace="workflow", content=str(exc))
                     raise last_error
                 except asyncio.CancelledError:
@@ -1063,7 +1102,16 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                 else:
                     value = prompt
                 last_error = None
-                for attempt in range(packet.get("retries", 0) + 1):
+                record = state["packets"][packet["id"]]
+                attempts = int(record.get("attempts") or 0)
+                signatures = list(record.get("failure_signatures") or [])
+                allowed = packet.get("retries", 0) + 1
+                if attempts >= allowed:
+                    state["packets"][packet["id"]] = {**record, "stop_reason": "retry_budget_exhausted"}
+                    save()
+                    raise RuntimeError("Retry budget already exhausted across resume after " + str(attempts) + " attempts")
+                while attempts < allowed:
+                    attempts += 1
                     try:
                         output, receipt = await turn(thread, value, packet["output_schema"], root["timeout_seconds"], packet)
                         accept(packet, output, request)
@@ -1108,15 +1156,23 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                         state["native_collaboration"] = collaboration
                         state["context_compactions"] = compactions
                         previous = state["packets"][packet["id"]]
-                        state["packets"][packet["id"]] = {"status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempt + 1, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": validated_tool_receipts([*items, *child_items], permitted), "native_usage_unmeasured": bool(child_ids), "started_at": previous.get("started_at"), "finished_at": previous.get("finished_at"), "tokens": previous.get("tokens", 0)}
+                        state["packets"][packet["id"]] = {"status": "passed", "output": output, "thread_id": thread.id, "turn_id": receipt.id, "attempts": attempts, "failure_signatures": signatures, "skills": [{"name": item["name"], "lifecycle": "verified" if packet.get("assertions") else "loaded", "loading": "explicit_SkillInput", "eval_cases": item["eval_cases"]} for item in skills], "tools": validated_tool_receipts([*items, *child_items], permitted), "native_usage_unmeasured": bool(child_ids), "started_at": previous.get("started_at"), "finished_at": previous.get("finished_at"), "tokens": previous.get("tokens", 0)}
                         break
                     except Exception as exc:
                         if not isinstance(exc, ValueError) and "ValidationError" not in type(exc).__name__:
                             raise
+                        signature = failure_signature(exc)
+                        signatures.append(signature)
+                        state["packets"][packet["id"]] = {**state["packets"][packet["id"]], "attempts": attempts, "failure_signatures": signatures, "last_error": str(exc)}
+                        save()
                         last_error = exc
+                        if len(signatures) > 1 and signatures[-1] == signatures[-2]:
+                            state["packets"][packet["id"]] = {**state["packets"][packet["id"]], "stop_reason": "repeated_signature"}
+                            save()
+                            raise RuntimeError("Repeated failure signature: " + signature) from exc
+                        if attempts >= allowed:
+                            raise last_error
                         value = ExternalMessage(tool_name="validation_feedback", namespace="workflow", content=str(exc) + "\nUse the configured native roles and wait for completed child evidence before answering.")
-                else:
-                    raise last_error
             except asyncio.CancelledError:
                 state["packets"][packet["id"]] = {**state["packets"][packet["id"]], "status": "outcome_unknown", "error": "Cancelled; reconcile the root and descendant threads before resume"}
                 save()
@@ -1141,7 +1197,20 @@ async def execute_workflow(request, *, state_path=None, approve_writes=False, re
                 ready = [packets[name] for name in sorted(pending) if all(state["packets"].get(dep, {}).get("status") == "passed" for dep in packets[name]["depends_on"])]
                 if not ready:
                     for name in pending:
-                        state["packets"][name] = {**state["packets"].get(name, {}), "status": "blocked", "error": "Required dependency failed"}
+                        blockers = sorted(dep for dep in packets[name]["depends_on"] if state["packets"].get(dep, {}).get("status") != "passed")
+                        roots, queue, seen = set(), list(blockers), set()
+                        while queue:
+                            dep = queue.pop()
+                            if dep in seen:
+                                continue
+                            seen.add(dep)
+                            upstream = state["packets"].get(dep, {})
+                            if upstream.get("status") == "blocked" and upstream.get("blocked_by"):
+                                queue.extend(upstream["blocked_by"])
+                            else:
+                                roots.add(dep)
+                        state["packets"][name] = {**state["packets"].get(name, {}), "status": "blocked", "blocked_by": blockers, "root_cause": sorted(roots) or blockers, "error": "Blocked by " + ", ".join(blockers)}
+                    save()
                     break
                 results = await asyncio.gather(*(execute(packet) for packet in ready))
                 for packet, result in zip(ready, results):

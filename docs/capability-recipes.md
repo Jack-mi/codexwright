@@ -1,3 +1,5 @@
+<!-- sources: src/codexwright/references/recipes.md, src/codexwright/contracts.py, src/codexwright/verify.py -->
+
 # Capability Recipes
 
 Use this catalog when deciding what a requirement should become. The target is

@@ -1,11 +1,11 @@
 ---
 name: codexwright-observe
 description: Observe a generated Codex SDK workflow with codexwright. Covers mas trace, mas cost, OTLP export and what usage does not measure.
-version: "0.5.0"
+version: "0.6.0"
 metadata:
   requires:
     bins: [codexwright]
-    codexwright: ">=0.5.0"
+    codexwright: ">=0.6.0"
     mcp_tools: [codexwright_status, codexwright_read]
 ---
 

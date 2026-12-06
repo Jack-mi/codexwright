@@ -3,7 +3,7 @@
   "name": "io.github.Jack-mi/codexwright",
   "title": "codexwright",
   "description": "Approval-gated Codex SDK workflow builder with lifecycle Skills, staged diff review, and evals.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "websiteUrl": "https://jack-mi.github.io/codexwright/",
   "repository": {
     "url": "https://github.com/Jack-mi/codexwright",
@@ -14,7 +14,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "codexwright",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

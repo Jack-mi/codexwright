@@ -1,8 +1,12 @@
 import asyncio
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
+from codexwright.errors import CodexwrightError
 from codexwright.service import BuildService
 from codexwright.store import digest, identifier
 from codexwright.workspace import snapshot
@@ -39,6 +43,42 @@ def test_recover_error_is_terminal(tmp_path, spec):
     result = asyncio.run(service.recover(previous))
     assert result["status"] == "failed"
     assert service.store.read("runs", result["run_id"])["status"] == "failed"
+
+
+def abandoned_previous(service, workspace, session, owner_pid):
+    previous = service.run_start("build", session)
+    record = service.store.read("runs", previous)
+    if owner_pid is None:
+        record.pop("owner_pid", None)
+    else:
+        record["owner_pid"] = owner_pid
+    service.store.write("runs", previous, record)
+    run_id = service.run_start("recover", session)
+    return previous, record, run_id
+
+
+def test_recover_treats_a_dead_owner_as_abandoned(tmp_path, spec):
+    service, root, workspace = setup_workspace(tmp_path)
+    session = service.new_session(workspace["id"])
+    finished = subprocess.Popen([sys.executable, "-c", "pass"])
+    finished.wait()
+    previous, record, run_id = abandoned_previous(service, workspace, session, finished.pid)
+    with pytest.raises(CodexwrightError, match="no reconcilable candidate"):
+        asyncio.run(service.recover_candidate({**record, "status": "running"}, workspace, session, run_id))
+    updated = service.store.read("runs", previous)
+    assert updated["status"] == "outcome_unknown" and updated["abandoned"] is True
+    events = [json.loads(line) for line in (service.store.home / "events" / f"{run_id}.jsonl").read_text().splitlines()]
+    assert any(item["event"] == "run_abandoned_detected" for item in events)
+
+
+def test_recover_refuses_a_live_or_unknown_owner(tmp_path, spec):
+    service, root, workspace = setup_workspace(tmp_path)
+    session = service.new_session(workspace["id"])
+    for owner_pid in (os.getpid(), None):
+        previous, record, run_id = abandoned_previous(service, workspace, session, owner_pid)
+        with pytest.raises(CodexwrightError, match="still owns its workspace"):
+            asyncio.run(service.recover_candidate({**record, "status": "running"}, workspace, session, run_id))
+        assert service.store.read("runs", previous)["status"] == "running"
 
 
 def test_verify_exception_is_terminal(tmp_path, spec, monkeypatch):

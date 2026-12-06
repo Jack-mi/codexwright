@@ -17,8 +17,16 @@ not an interchangeable runtime.
 | Evaluation | Generated eval runner | Deterministic assertions; custom metric via extensions | `mas eval` on `tests/eval.json` |
 | Trace and cost | Generated observability | On-demand OTLP, `not_a_bill: true` | `mas trace`, `mas cost` |
 | Migration | Agent + tools | Capture behavior, rebuild on Codex SDK | Port LangGraph with acceptance cases |
+| Adversarial verification | Verification spec + independent review | Declare every applicable adversarial class; the independent verifier probes each one with evidence | Declare `stale_state` because the flow caches artifacts |
+| Model selection | Agent spec | Declare only models in the runtime catalog; an unavailable model fails the operation | `model` outside the catalog is rejected |
 
 One Agent is the baseline. Add Agents only with a concrete reason. Skills hold
 procedures, tools perform bounded operations, ordinary code handles deterministic
 work. HTTP, workers and plugins are optional delivery, not a hosted platform.
 Writes, sends and deploys need explicit human approval.
+
+Add a second Agent only when the work units overlap in a way that cannot be
+cleanly cut and concurrency actually finishes sooner; decide once and record the
+verdict in `baseline.comparison`. Parallel write agents stay rejected: shared
+checkouts corrupt each other's diffs and evidence. Verification depth is
+independent of model power.

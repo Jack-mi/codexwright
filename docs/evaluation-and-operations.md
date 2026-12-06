@@ -1,3 +1,5 @@
+<!-- sources: src/codexwright/templates/run_workflow.py, src/codexwright/extensions.py, src/codexwright/templates/execution.py -->
+
 # Evaluation and Operations
 
 Generated workflows expose a small deterministic loop for evaluation, trace

@@ -260,6 +260,18 @@ class CodexRuntime:
         except Exception as exc:
             raise CodexwrightError("builder_runtime_unavailable", "Codex runtime could not start; inspect codexwright_preflight", details={"type": type(exc).__name__}) from exc
 
+    async def model_catalog(self, cwd):
+        """Declared models must exist in the live catalog; availability is not authentication."""
+        client = AsyncCodex(self.config(cwd))
+        try:
+            async with client:
+                models = await asyncio.wait_for(client.models(), timeout=30)
+                return sorted({item.model for item in models.data})
+        except CodexwrightError:
+            raise
+        except Exception as exc:
+            raise CodexwrightError("model_catalog_unavailable", "Runtime model catalog could not be read", details={"type": type(exc).__name__}) from exc
+
     async def login(self, *, device=False, timeout=300, authorize=None):
         if authorize is None:
             raise CodexwrightError("login_channel_unavailable", "Authentication requires a user-only URL confirmation channel")

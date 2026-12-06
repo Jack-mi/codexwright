@@ -9,7 +9,7 @@ import pytest
 from codexwright.contracts import ArchitectureSpec
 from codexwright.target import scaffold
 from codexwright.verify import structure_check
-from test_generated_workflow import FakeCodex, load
+from test_generated_workflow import FakeCodex, FakeThread, load
 
 
 def generated(tmp_path, spec, monkeypatch):
@@ -21,12 +21,87 @@ def generated(tmp_path, spec, monkeypatch):
     return root, module
 
 
-def test_asserted_packet_retry_is_bounded(tmp_path, spec_dict, monkeypatch):
+def test_repeated_failure_signature_stops_before_the_retry_budget(tmp_path, spec_dict, monkeypatch):
     data = copy.deepcopy(spec_dict)
     data["work_packets"][0].update(retries=2, assertions=[{"field": "value", "operator": "equals", "value": "NOT OK"}])
     _, module = generated(tmp_path, ArchitectureSpec.model_validate(data), monkeypatch)
     result = asyncio.run(module.run({"value": "hello"}))
-    assert result["status"] == "failed" and result["turns"] == 3
+    packet = result["packets"]["normalize"]
+    assert result["status"] == "failed" and result["turns"] == 2
+    assert packet["stop_reason"] == "repeated_signature"
+    assert packet["attempts"] == 2 and len(packet["failure_signatures"]) == 2
+    assert packet["failure_signatures"][0] == packet["failure_signatures"][1]
+
+
+def test_distinct_failure_signatures_use_the_whole_retry_budget(tmp_path, spec_dict, monkeypatch):
+    data = copy.deepcopy(spec_dict)
+    data["work_packets"][0].update(retries=2)
+    _, module = generated(tmp_path, ArchitectureSpec.model_validate(data), monkeypatch)
+    payloads = iter([{"value": 1}, {"other": "missing required value"}, {"value": "OK"}])
+
+    class VaryingThread(FakeThread):
+        async def turn(self, value, **kwargs):
+            handle = await super().turn(value, **kwargs)
+            schema = kwargs.get("output_schema")
+            if not schema:
+                return handle
+
+            class Handle:
+                id = handle.id
+
+                async def run(self):
+                    return SimpleNamespace(id=self.id, status="completed", error=None, final_response=json.dumps(next(payloads)), usage=None, items=[])
+
+                async def interrupt(self):
+                    pass
+
+            return Handle()
+
+    class VaryingCodex(FakeCodex):
+        async def thread_start(self, **kwargs):
+            self.starts.append(kwargs)
+            return VaryingThread(f"thread_{len(self.starts)}")
+
+        async def thread_resume(self, thread_id, **kwargs):
+            return VaryingThread(thread_id)
+
+    monkeypatch.setattr(module, "AsyncCodex", VaryingCodex)
+    FakeCodex.starts, FakeCodex.inputs, FakeCodex.fail = [], [], False
+    result = asyncio.run(module.run({"value": "hello"}))
+    packet = result["packets"]["normalize"]
+    assert result["status"] == "passed" and packet["attempts"] == 3
+    assert len(set(packet["failure_signatures"])) == 2
+
+
+def test_resumed_packet_keeps_its_attempt_budget_and_signatures(tmp_path, spec_dict, monkeypatch):
+    data = copy.deepcopy(spec_dict)
+    data["work_packets"][0].update(retries=1, assertions=[{"field": "value", "operator": "equals", "value": "NOT OK"}])
+    _, module = generated(tmp_path, ArchitectureSpec.model_validate(data), monkeypatch)
+    checkpoint = tmp_path / "checkpoint.json"
+    identity = hashlib.sha256(json.dumps({"spec": module.SPEC, "input": {"value": "hello"}}, sort_keys=True).encode()).hexdigest()
+    exhausted = {"identity": identity, "request": {"value": "hello"}, "status": "running", "packets": {"normalize": {"status": "failed", "attempts": 2, "failure_signatures": ["first", "second"]}}, "threads": {}, "tokens": 0, "turns": 0}
+    checkpoint.write_text(json.dumps(exhausted))
+    result = asyncio.run(module.run({"value": "hello"}, state_path=checkpoint))
+    packet = result["packets"]["normalize"]
+    assert result["status"] == "failed" and result["turns"] == 0
+    assert packet["stop_reason"] == "retry_budget_exhausted" and packet["attempts"] == 2
+
+
+def test_blocked_packet_names_its_failed_dependency(tmp_path, spec_dict, monkeypatch):
+    data = copy.deepcopy(spec_dict)
+    data["baseline"] = {"single_agent_sufficient": False, "reason": "Independent branches plus verifier", "comparison": ["Independent branch coverage benefits from parallel runs"]}
+    data["agents"] += [{**data["agents"][0], "id": "other"}]
+    data["work_packets"] += [{**data["work_packets"][0], "id": "branch", "agent": "other"}, {**data["work_packets"][0], "id": "join", "agent": "other", "depends_on": ["normalize", "branch"]}]
+    data["orchestration"].update(mode="parallel", max_parallel=2, result_packets=["join"])
+    data["controls"]["budget"]["max_parallel"] = 2
+    _, module = generated(tmp_path, ArchitectureSpec.model_validate(data), monkeypatch)
+    FakeCodex.fail = True
+    result = asyncio.run(module.run({"value": "hello"}))
+    join = result["packets"]["join"]
+    assert join["status"] == "blocked"
+    assert join["blocked_by"] == ["branch", "normalize"] and join["root_cause"] == ["branch", "normalize"]
+    assert "Blocked by" in join["error"]
+    FakeCodex.fail = False
 
 
 def test_writes_need_explicit_authority_and_narrow_paths(tmp_path, spec_dict, monkeypatch):

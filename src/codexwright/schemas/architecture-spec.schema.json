@@ -1,6 +1,50 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "AdversarialClassSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "malformed_input",
+            "prompt_injection",
+            "cancel_resume",
+            "stale_state",
+            "dirty_worktree",
+            "hung_command",
+            "flaky_test",
+            "misleading_success_output",
+            "repeated_interruption"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "applies": {
+          "title": "Applies",
+          "type": "boolean"
+        },
+        "trigger": {
+          "maxLength": 100000,
+          "minLength": 1,
+          "title": "Trigger",
+          "type": "string"
+        },
+        "probe": {
+          "maxLength": 100000,
+          "minLength": 1,
+          "title": "Probe",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "applies",
+        "trigger",
+        "probe"
+      ],
+      "title": "AdversarialClassSpec",
+      "type": "object"
+    },
     "AgentSpec": {
       "additionalProperties": false,
       "properties": {
@@ -736,6 +780,13 @@
           ],
           "default": null,
           "title": "Python"
+        },
+        "adversarial_classes": {
+          "items": {
+            "$ref": "#/$defs/AdversarialClassSpec"
+          },
+          "title": "Adversarial Classes",
+          "type": "array"
         }
       },
       "required": [

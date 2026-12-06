@@ -4,6 +4,26 @@ All notable changes to `codexwright` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `0.5.0` is prepared in source and verified locally; PyPI publication and live human UI commissioning across every host remain pending.
 
+## [0.6.0] - 2026-12-06
+
+### Added
+
+- Failure-signature stop rule in the generated workflow template: volatile values are normalized, a repeated signature ends a packet early with `stop_reason`, attempts accumulate across resume, and blocked packets record `blocked_by` plus `root_cause`.
+- `verification.adversarial_classes` in `ArchitectureSpec` with nine trigger-mapped classes; the verification report declares each one, and an independent review must cover every declared class with evidence or a not-applicable reason.
+- Runtime model catalog check: a declared `agent.model` outside the catalog fails the operation with `model_unavailable` instead of falling back to another model.
+- Abandoned-run recovery: a `running` run whose owner process is gone is marked abandoned and reconciled instead of refused.
+- Documented source headers on the harness, recipe and operations docs, enforced by `tests/test_doc_sources.py`.
+
+### Changed
+
+- Generated checkpoints carry `attempts`, `failure_signatures`, `stop_reason`, `blocked_by` and `root_cause`; older checkpoints still resume and verify.
+- Architecture and recipe references state the multi-agent criterion, why parallel write agents stay rejected, and that verification depth is independent of model power.
+- Version metadata, Skills, manifests, README and published docs move to `0.6.0`; the overview graphic reflects the new verification guarantees.
+
+### Compatibility
+
+- The generated template changed, so candidates prepared under `0.5.0` for `new` or `migrate` targets fail the host structure check and must be prepared again.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added
