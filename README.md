@@ -1,26 +1,36 @@
-<p align="center">
-  <img src="docs/promotion/codexwright-logo.svg" alt="codexwright logo" width="128">
-</p>
+<div align="center">
 
-<h1 align="center">codexwright</h1>
+# codexwright
 
-<p align="center">
-  <a href="https://github.com/Jack-mi/codexwright/actions/workflows/test.yml"><img src="https://github.com/Jack-mi/codexwright/actions/workflows/test.yml/badge.svg" alt="CI"></a>
-  <a href="https://jack-mi.github.io/codexwright/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-0b6b57" alt="Docs"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
-</p>
+**Build → Migrate → Evaluate → Verify** agentic workflows for the Codex SDK — from Codex, Claude Code, or OpenCode.
 
-![codexwright overview: materials to design and build, human-reviewed changes, verification-gated application, and a standalone Codex SDK workflow](docs/promotion/codexwright-workflow-overview.png)
+Agent Skills + a human-approved MCP server. Make AI coding deterministic and repeatable.
 
-**Design, build, migrate, and evolve runnable agentic workflows on the Codex SDK from the coding agent you already use.**
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.11+-green.svg)
 
-Turning a goal, existing repository, diagram, failing trace, or legacy agent framework into a reliable workflow usually forces teams to hand-wire orchestration, sandboxes, and eval gates or adopt a separate framework runtime. `codexwright` solves this inside `Codex`, `Claude Code`, `OpenCode`, or any stdio MCP client through lifecycle Agent Skills backed by a local MCP builder service.
+<!-- 【补充】首屏核心图：一张架构图或一张终端运行 GIF，放在这里 -->
+<!-- 例如：<img src="docs/assets/architecture.png" width="720"> -->
 
-`codexwright` follows a **single-Agent-first** architecture policy: it selects the smallest sufficient mix of one Agent, reusable Skills, bounded tools, or ordinary code, adding multi-Agent threads only when justified. `codexwright_invoke` stages and verifies an exact diff proposal without touching your files; `codexwright_apply` writes only after page-by-page human approval via MCP form elicitation or `codexwright review`. The output is a **standalone Codex SDK package** (library, `mas` CLI, and task-level MCP server) with zero runtime dependency on `codexwright`.
+</div>
 
-Verification is evidence-bound rather than claim-bound: declared models must exist in the runtime catalog, applicable adversarial classes must be probed with evidence, a repeated failure signature stops a packet instead of burning its retries, and blocked work names the dependency that stopped it. A run whose owner process is gone is recovered instead of refused.
+## Quickstart (60 seconds)
 
-`0.6.0` | Codex SDK/runtime `0.167.0` | Python 3.10+ | Apache-2.0
+```bash
+# 1. Install
+pip install codexwright          # 【补充：按你真实的安装方式改】
+
+# 2. Describe the workflow you want
+codexwright build "code-review pipeline with 2 agents and a human gate"
+
+# 3. Verify it behaves as specified
+codexwright verify ./my-workflow
+```
+
+## Why
+
+Agentic workflows drift: prompts mutate, tools get swapped, behavior silently changes between runs.
+codexwright treats workflows as **buildable, evaluable artifacts** — migrate them across harnesses (Codex / Claude Code / OpenCode) and verify them before they ship.
 
 ## When To Use codexwright
 
