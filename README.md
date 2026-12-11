@@ -17,8 +17,10 @@ Agent Skills + a human-approved MCP server. Make AI coding deterministic and rep
 ## Quickstart (60 seconds)
 
 ```bash
-# 1. Install
-pip install codexwright          # 【补充：按你真实的安装方式改】
+# 1. Install (from source)
+git clone https://github.com/Jack-mi/codexwright.git && cd codexwright
+python3 scripts/bootstrap.py
+codexwright setup
 
 # 2. Describe the workflow you want
 codexwright build "code-review pipeline with 2 agents and a human gate"
